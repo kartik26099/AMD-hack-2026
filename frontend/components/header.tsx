@@ -15,13 +15,6 @@ import {
 } from "@/components/ui/navigation-menu"
 import { Menu, Lightbulb, ChevronDown, X } from "lucide-react"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
-import {
-  SignInButton,
-  SignUpButton,
-  SignedIn,
-  SignedOut,
-  UserButton,
-} from "@clerk/nextjs"
 
 export function Header() {
   const [isOpen, setIsOpen] = useState(false)
@@ -39,7 +32,6 @@ export function Header() {
     { name: "EduMentor", href: "/ai-faculty", color: "hover:bg-pink-50 hover:text-pink-600 dark:hover:bg-pink-950 dark:hover:text-pink-400" },
     { name: "ResearchMate", href: "/research-helper", color: "hover:bg-cyan-50 hover:text-cyan-600 dark:hover:bg-cyan-950 dark:hover:text-cyan-400" },
     { name: "KnowVault", href: "/library", color: "hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-950 dark:hover:text-emerald-400" },
-    { name: "Community", href: "/community", color: "hover:bg-orange-50 hover:text-orange-600 dark:hover:bg-orange-950 dark:hover:text-orange-400" },
   ]
 
   // Close dropdown when clicking outside
@@ -100,7 +92,7 @@ export function Header() {
                 <span>DIY Tools</span>
                 <ChevronDown className={`ml-1 h-3 w-3 transition-transform duration-200 ${diyDropdownOpen ? 'rotate-180' : ''}`} />
               </Button>
-              
+
               {diyDropdownOpen && (
                 <div className="absolute top-full left-0 mt-1 w-[400px] bg-background border rounded-lg shadow-lg z-50">
                   <div className="p-4">
@@ -136,30 +128,7 @@ export function Header() {
               <LanguageSelector />
               <ModeToggle />
             </div>
-            
-            {/* Authentication */}
-            <div className="hidden md:flex items-center space-x-3">
-              <SignedOut>
-                <SignInButton mode="modal">
-                  <Button variant="ghost" size="sm" className="hover:bg-gray-50 hover:text-gray-600 dark:hover:bg-gray-950 dark:hover:text-gray-400">
-                    Sign In
-                  </Button>
-                </SignInButton>
-                <SignUpButton mode="modal">
-                  <Button size="sm" className="bg-primary hover:bg-primary/90">
-                    Sign Up
-                  </Button>
-                </SignUpButton>
-              </SignedOut>
-              <SignedIn>
-                <Link href="/profile">
-                  <Button variant="ghost" size="sm" className="hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-950 dark:hover:text-emerald-400">
-                    Profile
-                  </Button>
-                </Link>
-                <UserButton afterSignOutUrl="/" />
-              </SignedIn>
-            </div>
+
 
             {/* Mobile Menu */}
             <Sheet open={isOpen} onOpenChange={setIsOpen}>
@@ -229,33 +198,7 @@ export function Header() {
                       <LanguageSelector />
                       <ModeToggle />
                     </div>
-                    
-                    <SignedOut>
-                      <div className="space-y-3">
-                        <SignInButton mode="modal">
-                          <Button variant="outline" className="w-full hover:bg-gray-50 hover:text-gray-600 dark:hover:bg-gray-950 dark:hover:text-gray-400" onClick={() => setIsOpen(false)}>
-                            Sign In
-                          </Button>
-                        </SignInButton>
-                        <SignUpButton mode="modal">
-                          <Button className="w-full bg-primary hover:bg-primary/90" onClick={() => setIsOpen(false)}>
-                            Sign Up
-                          </Button>
-                        </SignUpButton>
-                      </div>
-                    </SignedOut>
-                    <SignedIn>
-                      <div className="space-y-3">
-                        <Link href="/profile" onClick={() => setIsOpen(false)}>
-                          <Button variant="outline" className="w-full hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-950 dark:hover:text-emerald-400">
-                            Profile
-                          </Button>
-                        </Link>
-                        <div className="flex justify-center">
-                          <UserButton afterSignOutUrl="/" />
-                        </div>
-                      </div>
-                    </SignedIn>
+
                   </div>
                 </div>
               </SheetContent>

@@ -4,7 +4,6 @@ import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { BookOpen, Bot, GraduationCap, Search, Wrench, FileText, BarChart3, Sparkles, Zap, Brain, ArrowRight, Star, Users, Target, Rocket, Shield, Globe, Cpu } from "lucide-react"
-import { SignedIn, SignedOut, SignInButton, SignUpButton } from "@clerk/nextjs"
 import { useState } from "react"
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel"
 import Autoplay from "embla-carousel-autoplay"
@@ -152,7 +151,6 @@ export default function HomePage() {
               </p>
               
               <div className="flex flex-col sm:flex-row gap-4">
-                <SignedIn>
                   <Button size="lg" asChild className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white border-0 shadow-lg hover:shadow-xl transition-all duration-300 group px-8 py-6 text-lg font-semibold">
                     <Link href="/course-generator" className="flex items-center space-x-3">
                       <span>Start Learning</span>
@@ -162,23 +160,6 @@ export default function HomePage() {
                   <Button size="lg" variant="outline" asChild className="border-2 border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800 px-8 py-6 text-lg font-semibold">
                     <Link href="/ai-advisor">Get AI Guidance</Link>
                   </Button>
-                </SignedIn>
-                
-                <SignedOut>
-                  <SignUpButton mode="modal">
-                    <Button size="lg" className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white border-0 shadow-lg hover:shadow-xl transition-all duration-300 group px-8 py-6 text-lg font-semibold">
-                      <span className="flex items-center space-x-3">
-                        <span>Get Started Free</span>
-                        <ArrowRight className="h-6 w-6 group-hover:translate-x-1 transition-transform" />
-                      </span>
-                    </Button>
-                  </SignUpButton>
-                  <SignInButton mode="modal">
-                    <Button size="lg" variant="outline" className="border-2 border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800 px-8 py-6 text-lg font-semibold">
-                      Sign In
-                    </Button>
-                  </SignInButton>
-                </SignedOut>
               </div>
             </div>
 
@@ -371,24 +352,12 @@ export default function HomePage() {
             Join thousands of learners who are already building their future with AI-powered education.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <SignedIn>
               <Button size="lg" asChild className="bg-white text-blue-600 hover:bg-blue-50 border-0 shadow-lg hover:shadow-xl transition-all duration-300 px-8 py-6 text-lg font-semibold">
                 <Link href="/course-generator" className="flex items-center space-x-3">
                   <span>Start Learning Now</span>
                   <ArrowRight className="h-6 w-6" />
                 </Link>
               </Button>
-            </SignedIn>
-            <SignedOut>
-              <SignUpButton mode="modal">
-                <Button size="lg" className="bg-white text-blue-600 hover:bg-blue-50 border-0 shadow-lg hover:shadow-xl transition-all duration-300 px-8 py-6 text-lg font-semibold">
-                  <span className="flex items-center space-x-3">
-                    <span>Get Started Free</span>
-                    <ArrowRight className="h-6 w-6" />
-                  </span>
-                </Button>
-              </SignUpButton>
-            </SignedOut>
           </div>
         </div>
       </section>

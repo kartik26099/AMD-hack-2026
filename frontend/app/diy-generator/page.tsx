@@ -15,7 +15,6 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Wrench, Clock, Calendar, CheckCircle, Target, Lightbulb, Package, ExternalLink, Play, AlertCircle, Brain, Database, Sparkles, Zap, ArrowRight, FileText, Users, BarChart3, Eye, Loader2, Check, Code, Cpu, Trophy } from "lucide-react"
 import { toast } from "sonner"
-import { useUser } from '@clerk/nextjs'
 import ProjectTimeline from '@/components/ProjectTimeline'
 
 interface ProjectRoadmap {
@@ -228,7 +227,6 @@ interface ContinuousEmotionResponse {
 }
 
 export default function DIYGeneratorPage() {
-  const { user, isSignedIn } = useUser();
   const [formData, setFormData] = useState({
     topic: "",
     experienceLevel: [3],
@@ -254,11 +252,6 @@ export default function DIYGeneratorPage() {
     "Develop a Social Media Dashboard",
     "Build a Learning Management System"
   ])
-
-  // Function to fetch user profile data from Supabase (disabled to remove Supabase requirement)
-  const fetchUserProfile = async () => {
-    return null;
-  };
 
   // Category-based project suggestions
   const getCategorySuggestions = (category: string) => {
@@ -550,61 +543,6 @@ export default function DIYGeneratorPage() {
     return tools
   }
 
-  // Handle project completion
-  const handleProjectComplete = async () => {
-    console.log('=== PROJECT COMPLETE BUTTON CLICKED ===');
-    console.log('isSignedIn:', isSignedIn);
-    console.log('roadmap exists:', !!roadmap);
-
-    if (!isSignedIn) {
-      toast.error('Please sign in to mark projects as complete');
-      return;
-    }
-
-    if (!roadmap) {
-      toast.error('No project to complete');
-      return;
-    }
-
-    setIsCompleting(true);
-    try {
-      console.log('Starting project completion...');
-
-      const response = await fetch('/api/project-complete', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          projectData: roadmap,
-        }),
-      });
-
-      console.log('Response status:', response.status);
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('API Error Response:', errorText);
-        throw new Error(`API Error: ${response.status} - ${errorText}`);
-      }
-
-      const data = await response.json();
-      console.log('Project completion response:', data);
-
-      if (data.success) {
-        toast.success(`🎉 Project completed! Skills added: ${data.extractedSkills || 'Various skills'}`);
-        // Optionally redirect to profile page to see updated skills
-        // window.location.href = '/profile';
-      } else {
-        toast.error(data.error || 'Failed to complete project');
-      }
-    } catch (error) {
-      console.error('Error completing project:', error);
-      toast.error(`Failed to complete project: ${error instanceof Error ? error.message : 'Unknown error'}`);
-    } finally {
-      setIsCompleting(false);
-    }
-  };
 
 
 
@@ -637,37 +575,6 @@ export default function DIYGeneratorPage() {
                   Tell us about your project idea and we'll create a personalized roadmap for you.
                 </CardDescription>
 
-                {/* User Profile Indicator */}
-                {isSignedIn && (
-                  <div className="mt-3 p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
-                    <div className="flex items-center space-x-2">
-                      <Users className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                      <span className="text-sm font-medium text-blue-800 dark:text-blue-300">
-                        Personalized with your profile data
-                      </span>
-                    </div>
-                    <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">
-                      Your age, skills, education level, and previous projects will be considered for better project recommendations.
-                    </p>
-                    <p className="text-xs text-blue-500 dark:text-blue-300 mt-2">
-                      💡 Having issues? Make sure you've created a profile in the Profile section first.
-                    </p>
-                  </div>
-                )}
-
-                {!isSignedIn && (
-                  <div className="mt-3 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg">
-                    <div className="flex items-center space-x-2">
-                      <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                      <span className="text-sm font-medium text-amber-800 dark:text-amber-300">
-                        Sign in for personalized recommendations
-                      </span>
-                    </div>
-                    <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
-                      Create a profile to get project recommendations tailored to your skills and experience.
-                    </p>
-                  </div>
-                )}
               </CardHeader>
 
               <CardContent className="p-6">
@@ -1021,46 +928,6 @@ export default function DIYGeneratorPage() {
                     />
                   )}
 
-                  {/* User Profile Usage Indicator */}
-                  {roadmap.userProfileUsed && (
-                    <div className="bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-900/20 dark:to-teal-900/20 rounded-xl p-6 border border-emerald-200 dark:border-emerald-800">
-                      <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-200 mb-4 flex items-center space-x-3">
-                        <div className="p-2 bg-emerald-100 dark:bg-emerald-900/30 rounded-lg">
-                          <Users className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-                        </div>
-                        <span>Personalization Applied</span>
-                      </h3>
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                        <div className="text-center">
-                          <div className="text-lg font-semibold text-emerald-600 dark:text-emerald-400">
-                            {roadmap.userProfileUsed.age}
-                          </div>
-                          <div className="text-xs text-slate-600 dark:text-slate-400">Age</div>
-                        </div>
-                        <div className="text-center">
-                          <div className="text-lg font-semibold text-emerald-600 dark:text-emerald-400">
-                            {roadmap.userProfileUsed.education_level}
-                          </div>
-                          <div className="text-xs text-slate-600 dark:text-slate-400">Education</div>
-                        </div>
-                        <div className="text-center">
-                          <div className="text-lg font-semibold text-emerald-600 dark:text-emerald-400">
-                            {roadmap.userProfileUsed.skills_count}
-                          </div>
-                          <div className="text-xs text-slate-600 dark:text-slate-400">Skills</div>
-                        </div>
-                        <div className="text-center">
-                          <div className="text-lg font-semibold text-emerald-600 dark:text-emerald-400">
-                            {roadmap.userProfileUsed.previous_projects_count}
-                          </div>
-                          <div className="text-xs text-slate-600 dark:text-slate-400">Previous Projects</div>
-                        </div>
-                      </div>
-                      <p className="text-sm text-slate-600 dark:text-slate-400 mt-3 text-center">
-                        This project was personalized based on your profile data for better recommendations.
-                      </p>
-                    </div>
-                  )}
 
                   {/* Mood Adjustment Indicator */}
                   {roadmap.moodDetected && roadmap.moodAdjustment && (
@@ -1824,53 +1691,6 @@ export default function DIYGeneratorPage() {
               </CardContent>
             </Card>
 
-            {/* Project Done Button */}
-            {roadmap && isSignedIn && (
-              <div className="mt-6 flex justify-center">
-                <Button
-                  onClick={handleProjectComplete}
-                  disabled={isCompleting}
-                  className="bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white px-8 py-3 text-lg font-semibold shadow-lg"
-                >
-                  {isCompleting ? (
-                    <>
-                      <Loader2 className="h-5 w-5 mr-2 animate-spin" />
-                      Processing...
-                    </>
-                  ) : (
-                    <>
-                      <Trophy className="h-5 w-5 mr-2" />
-                      Project Done! 🎉
-                    </>
-                  )}
-                </Button>
-              </div>
-            )}
-
-            {/* Sign in prompt for non-authenticated users */}
-            {roadmap && !isSignedIn && (
-              <div className="mt-6 text-center">
-                <Card className="bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-900/20 dark:to-orange-900/20 border-amber-200 dark:border-amber-800">
-                  <CardContent className="p-6">
-                    <div className="flex items-center justify-center space-x-3 mb-4">
-                      <Trophy className="h-6 w-6 text-amber-600" />
-                      <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-200">
-                        Track Your Progress
-                      </h3>
-                    </div>
-                    <p className="text-slate-600 dark:text-slate-400 mb-4">
-                      Sign in to mark this project as complete and automatically add the skills you've learned to your profile!
-                    </p>
-                    <Button
-                      onClick={() => window.location.href = '/sign-in'}
-                      className="bg-amber-600 hover:bg-amber-700 text-white"
-                    >
-                      Sign In to Track Progress
-                    </Button>
-                  </CardContent>
-                </Card>
-              </div>
-            )}
           </div>
         )}
       </div>
