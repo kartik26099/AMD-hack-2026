@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Mic, MicOff, Volume2, VolumeX, HelpCircle, Sparkles } from 'lucide-react'
-import { useRouter, usePathname } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { toast } from '@/components/ui/use-toast'
 
 interface SpeechNavigationProps {
@@ -18,16 +18,12 @@ export default function SpeechNavigation({ className = '' }: SpeechNavigationPro
   const [showHelp, setShowHelp] = useState(false)
   const recognitionRef = useRef<any>(null)
   const router = useRouter()
-  const pathname = usePathname()
 
   // Navigation commands mapping
   const navigationCommands = {
     'go home': '/',
     'home page': '/',
     'main page': '/',
-    'go to scheduler': '/scheduler',
-    'timecrafter': '/scheduler',
-    'diy scheduler': '/scheduler',
     'go to LearnLens': '/ai-advisor',
     'ai advisor': '/ai-advisor',
     'go to edumentor': '/ai-faculty',
@@ -47,104 +43,6 @@ export default function SpeechNavigation({ className = '' }: SpeechNavigationPro
     'go to test translate': '/test-translate',
     'test translate': '/test-translate',
     'translate': '/test-translate',
-  }
-
-  // Page-specific commands
-  const getPageSpecificCommands = () => {
-    if (pathname === '/scheduler') {
-      return {
-        'add task': () => {
-          // Try multiple selectors to find the Add Task button
-          const addButton = 
-            document.querySelector('button:has-text("Add Task")') ||
-            document.querySelector('[aria-label*="Add Task"]') ||
-            document.querySelector('button:contains("Add Task")') ||
-            Array.from(document.querySelectorAll('button')).find(btn => 
-              btn.textContent?.toLowerCase().includes('add task')
-            )
-          
-          if (addButton) {
-            (addButton as HTMLElement).click()
-            speakFeedback('Opening add task dialog')
-          } else {
-            speakFeedback('Add task button not found')
-          }
-        },
-        'generate schedule': () => {
-          const generateButton = 
-            document.querySelector('button:has-text("Auto Schedule")') ||
-            document.querySelector('button:has-text("Generate Schedule")') ||
-            Array.from(document.querySelectorAll('button')).find(btn => 
-              btn.textContent?.toLowerCase().includes('auto schedule') ||
-              btn.textContent?.toLowerCase().includes('generate schedule')
-            )
-          
-          if (generateButton) {
-            (generateButton as HTMLElement).click()
-            speakFeedback('Generating schedule')
-          } else {
-            speakFeedback('Generate schedule button not found')
-          }
-        },
-        'export calendar': () => {
-          const exportButton = 
-            document.querySelector('button:has-text("Export Calendar")') ||
-            Array.from(document.querySelectorAll('button')).find(btn => 
-              btn.textContent?.toLowerCase().includes('export calendar')
-            )
-          
-          if (exportButton) {
-            (exportButton as HTMLElement).click()
-            speakFeedback('Exporting calendar')
-          } else {
-            speakFeedback('Export calendar button not found')
-          }
-        },
-        'set reminders': () => {
-          const reminderButton = 
-            document.querySelector('button:has-text("Set Reminders")') ||
-            Array.from(document.querySelectorAll('button')).find(btn => 
-              btn.textContent?.toLowerCase().includes('set reminders')
-            )
-          
-          if (reminderButton) {
-            (reminderButton as HTMLElement).click()
-            speakFeedback('Setting reminders')
-          } else {
-            speakFeedback('Set reminders button not found')
-          }
-        },
-        'previous week': () => {
-          const prevButton = 
-            document.querySelector('button:has-text("Previous")') ||
-            Array.from(document.querySelectorAll('button')).find(btn => 
-              btn.textContent?.toLowerCase().includes('previous')
-            )
-          
-          if (prevButton) {
-            (prevButton as HTMLElement).click()
-            speakFeedback('Going to previous week')
-          } else {
-            speakFeedback('Previous week button not found')
-          }
-        },
-        'next week': () => {
-          const nextButton = 
-            document.querySelector('button:has-text("Next")') ||
-            Array.from(document.querySelectorAll('button')).find(btn => 
-              btn.textContent?.toLowerCase().includes('next')
-            )
-          
-          if (nextButton) {
-            (nextButton as HTMLElement).click()
-            speakFeedback('Going to next week')
-          } else {
-            speakFeedback('Next week button not found')
-          }
-        }
-      }
-    }
-    return {}
   }
 
   // Action commands
@@ -283,14 +181,6 @@ export default function SpeechNavigation({ className = '' }: SpeechNavigationPro
       return
     }
     
-    // Check page-specific commands
-    const pageCommands = getPageSpecificCommands()
-    const pageCommand = pageCommands[command as keyof typeof pageCommands]
-    if (pageCommand) {
-      pageCommand()
-      return
-    }
-    
     // Check action commands
     if (actionCommands[command as keyof typeof actionCommands]) {
       actionCommands[command as keyof typeof actionCommands]()
@@ -318,7 +208,7 @@ export default function SpeechNavigation({ className = '' }: SpeechNavigationPro
   const speakHelp = () => {
     const helpText = `
       Available commands: 
-      Navigation: go home, go to scheduler, go to ai advisor
+      Navigation: go home, go to ai advisor
       Actions: scroll up, scroll down, go back, go forward, refresh page, stop listening, help
       Say 'help' anytime to hear this list again
     `
@@ -394,7 +284,7 @@ export default function SpeechNavigation({ className = '' }: SpeechNavigationPro
           <div className="bg-background/95 backdrop-blur-xl border border-border/50 rounded-lg p-4 shadow-xl max-w-sm animate-fade-in-up">
             <h3 className="font-semibold text-ai-primary mb-2">Voice Commands</h3>
             <div className="text-sm space-y-1 text-muted-foreground">
-              <p><strong>Navigation:</strong> "go home", "go to scheduler", "ai advisor"</p>
+              <p><strong>Navigation:</strong> "go home", "ai advisor"</p>
               <p><strong>Actions:</strong> "scroll up", "scroll down", "help"</p>
               <p><strong>Shortcut:</strong> Ctrl+K to toggle listening</p>
             </div>

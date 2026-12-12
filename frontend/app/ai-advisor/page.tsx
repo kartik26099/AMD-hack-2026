@@ -1,6 +1,10 @@
 "use client"
 
+import { serviceUrl } from "@/lib/service-url"
+
 import { useState, useRef, useEffect, Fragment } from "react"
+import ReactMarkdown from "react-markdown"
+import remarkGfm from "remark-gfm"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -34,7 +38,19 @@ import {
 } from "lucide-react"
 
 // --- Constants ---
-const API_BASE_URL = process.env.NEXT_PUBLIC_AI_ADVISOR_API_URL || "http://localhost:5274/api"
+const API_BASE_URL = process.env.NEXT_PUBLIC_AI_ADVISOR_API_URL || serviceUrl("advisor", 5274) + "/api"
+
+async function postAdvisor(path: string, payload: FormData | Record<string, unknown>) {
+  const form = payload instanceof FormData
+  const response = await fetch(`${API_BASE_URL}/${path}`, {
+    method: "POST",
+    headers: form ? undefined : { "Content-Type": "application/json" },
+    body: form ? payload : JSON.stringify(payload),
+  })
+  const data = await response.json()
+  if (!response.ok || data.error) throw new Error(data.error || "Advisor request failed.")
+  return data
+}
 
 // --- Type Definitions ---
 interface Message {
@@ -66,7 +82,7 @@ export default function AIAdvisorPage() {
     {
       role: "assistant",
       content:
-        "Hello! I'm your AI Learning Advisor specializing in Machine Learning. Upload a document or ask me a question, and I can generate an ML quiz to test your knowledge.",
+        "Ask me a learning or career question, or upload a document to discuss. You can generate a quiz from our conversation.",
     },
   ])
   const [inputMessage, setInputMessage] = useState("")
@@ -98,145 +114,59 @@ export default function AIAdvisorPage() {
     setMessages((prev) => [...prev, userMessage])
     setIsTyping(true)
 
-    // Simulate network delay
-    setTimeout(() => {
-      // Hardcoded ML response
-      const mlResponse = "That's an interesting question about Machine Learning! In ML, determining the right approach often depends on whether your data is labeled (Supervised Learning), unlabeled (Unsupervised Learning), or focused on maximizing a reward (Reinforcement Learning). Let me know if you want to dive deeper into any of these areas or test your knowledge with a quiz!"
-
-      setMessages((prev) => [...prev, { role: "assistant", content: mlResponse }])
+    try {
+      const data = await postAdvisor("advisor", {
+        message: messageContent, history: messages.slice(1), session_id: sessionId ?? undefined,
+      })
+      setSessionId(data.session_id)
+      setMessages(prev => [...prev, { role: "assistant", content: data.response }])
+    } catch (error) {
+      setMessages(prev => prev.slice(0, -1))
+      setInputMessage(messageContent)
+      toast.error(error instanceof Error ? error.message : "Could not send message.")
+    } finally {
       setIsTyping(false)
-    }, 1500)
+    }
+  }
+
+  const handleUpload = async (file: File) => {
+    const form = new FormData()
+    form.append("file", file)
+    if (sessionId) form.append("session_id", sessionId)
+    setIsTyping(true)
+    try {
+      const data = await postAdvisor("upload", form)
+      setSessionId(data.session_id)
+      setMessages(prev => [...prev,
+        { role: "user", content: `Uploaded ${file.name}` },
+        { role: "system", content: "DOCUMENT_REFERENCE: " + JSON.stringify({ doc_id: data.doc_id }) },
+        { role: "assistant", content: data.response },
+      ])
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Upload failed.")
+    } finally {
+      setIsTyping(false)
+    }
   }
 
   const handleGenerateQuiz = async () => {
     setIsTyping(true)
-    toast.info("Generating Quiz... Creating a Machine Learning quiz based on your uploaded document.")
-
-    // Simulate network delay
-    setTimeout(() => {
-      // Hardcoded 10-question ML quiz
-      const hardcodedQuiz: Quiz = {
-        questions: [
-          {
-            question: "What is Supervised Learning?",
-            options: [
-              "Training with labeled data",
-              "Training without labeled data",
-              "Learning through rewards",
-              "Filtering unneeded data"
-            ],
-            answer: "0",
-            explanation: "Supervised learning uses labeled datasets to train algorithms to classify data or predict outcomes accurately."
-          },
-          {
-            question: "Which of the following is an example of Unsupervised Learning?",
-            options: [
-              "Predicting housing prices",
-              "Spam email detection",
-              "Customer segmentation (clustering)",
-              "A chess-playing AI"
-            ],
-            answer: "2",
-            explanation: "Clustering (like customer segmentation) is unsupervised because it finds hidden patterns or groupings in unlabeled data."
-          },
-          {
-            question: "What problem does 'Overfitting' describe in Machine Learning?",
-            options: [
-              "When a model predicts perfectly on new data",
-              "When a model learns the training data too well, capturing noise",
-              "When a model is too simple to capture patterns",
-              "When you have too much data"
-            ],
-            answer: "1",
-            explanation: "Overfitting occurs when a model is too complex and learns the noise in the training data, hurting its performance on new, unseen data."
-          },
-          {
-            question: "Which algorithm is commonly used for Classification problems?",
-            options: [
-              "Linear Regression",
-              "K-Means",
-              "Logistic Regression",
-              "Principal Component Analysis (PCA)"
-            ],
-            answer: "2",
-            explanation: "Despite its name, Logistic Regression is used for binary classification, not regression."
-          },
-          {
-            question: "What is the purpose of 'Gradient Descent'?",
-            options: [
-              "To increase the learning rate",
-              "To minimize the loss (or error) function",
-              "To clean missing data",
-              "To visualize high-dimensional data"
-            ],
-            answer: "1",
-            explanation: "Gradient descent is an optimization algorithm used to find the parameters that minimize a cost function."
-          },
-          {
-            question: "In Reinforcement Learning, what is the goal of the 'Agent'?",
-            options: [
-              "To label the data correctly",
-              "To maximize the cumulative reward",
-              "To cluster similar environments together",
-              "To reduce the dimensionality of the state"
-            ],
-            answer: "1",
-            explanation: "The agent learns to make decisions by performing actions that maximize its total cumulative reward over time."
-          },
-          {
-            question: "Which metric is best for evaluating a classifier on highly imbalanced data?",
-            options: [
-              "Accuracy",
-              "Mean Squared Error (MSE)",
-              "F1 Score (Precision & Recall)",
-              "R-squared"
-            ],
-            answer: "2",
-            explanation: "F1 Score is preferred for imbalanced datasets because Accuracy can be misleading if the majority class is overwhelmingly large."
-          },
-          {
-            question: "What is a Neural Network 'Epoch'?",
-            options: [
-              "One forward pass of a single image",
-              "One complete pass through the entire training dataset",
-              "The activation function of a neuron",
-              "The process of updating weights once"
-            ],
-            answer: "1",
-            explanation: "An epoch means the learning algorithm has seen the entire training dataset exactly one time."
-          },
-          {
-            question: "What technique randomly drops neurons during training to prevent overfitting?",
-            options: [
-              "Batch Normalization",
-              "Data Augmentation",
-              "Early Stopping",
-              "Dropout"
-            ],
-            answer: "3",
-            explanation: "Dropout is a regularization technique where randomly selected neurons are ignored during training to make the network more robust."
-          },
-          {
-            question: "Which component of an NLP model converts text words into numerical vectors?",
-            options: [
-              "Word Embeddings (e.g., Word2Vec)",
-              "Softmax Layer",
-              "Pooling Layer",
-              "Gradient Clipping"
-            ],
-            answer: "0",
-            explanation: "Word embeddings map words to continuous vector spaces, capturing semantic meanings and relationships."
-          }
-        ]
+    try {
+      const data = await postAdvisor("generate-quiz", { history: messages.slice(1).filter(m => m.role !== "system") })
+      if (!Array.isArray(data.questions) || !data.questions.length ||
+        !data.questions.every((q: Question) => q?.question && Array.isArray(q.options) && q.options.includes(q.answer))) {
+        throw new Error("The advisor returned an incomplete quiz. Please try again.")
       }
-
-      setQuiz(hardcodedQuiz)
+      setQuiz(data)
       setUserAnswers({})
       setShowResults(false)
       setScore(0)
       setView("quiz")
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Quiz generation failed.")
+    } finally {
       setIsTyping(false)
-    }, 2000)
+    }
   }
 
   const handleSubmitQuiz = () => {
@@ -250,14 +180,7 @@ export default function AIAdvisorPage() {
     setScore(correctAnswers)
     setShowResults(true)
 
-    // Hardcoded message
-    const feedbackMsg = correctAnswers >= 8
-      ? "Outstanding ML knowledge! You're ready to build AI."
-      : correctAnswers >= 5
-        ? "Good job! You have a solid foundation in Machine Learning."
-        : "Keep studying! Machine Learning is complex but you'll get there!"
-
-    toast.success(`You scored ${correctAnswers} out of 10! ${feedbackMsg}`)
+    toast.success(`You scored ${correctAnswers} out of ${quiz?.questions.length}.`)
   }
 
   const resetQuiz = () => {
@@ -307,7 +230,7 @@ export default function AIAdvisorPage() {
         <CardContent className="flex-1 flex flex-col p-0 overflow-hidden">
           <ScrollArea className="flex-1 p-4 h-full">
             <div className="space-y-4 min-h-full">
-              {messages.map((msg, index) => (
+              {messages.filter(msg => msg.role !== "system").map((msg, index) => (
                 <div key={index} className={`flex items-start gap-3 ${msg.role === "user" ? "justify-end" : ""}`}>
                   {msg.role === "assistant" && (
                     <Avatar className="w-8 h-8 border border-slate-200 dark:border-slate-600 flex-shrink-0">
@@ -317,11 +240,21 @@ export default function AIAdvisorPage() {
                     </Avatar>
                   )}
 
-                  <div className={`max-w-lg rounded-lg px-4 py-2 ${msg.role === "user"
+                  <div className={`min-w-0 max-w-3xl rounded-lg px-4 py-2 ${msg.role === "user"
                     ? "bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-800"
                     : "bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-200"
                     }`}>
-                    <p className="text-sm whitespace-pre-wrap leading-relaxed break-words">{msg.content}</p>
+                    {msg.role === "assistant" ? (
+                      <div className="space-y-3 break-words text-sm leading-relaxed [&_h1]:text-lg [&_h2]:text-base [&_h3]:text-base [&_h1]:font-semibold [&_h2]:font-semibold [&_h3]:font-semibold [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-5 [&_ol]:pl-5 [&_li]:my-1 [&_a]:underline [&_pre]:overflow-x-auto [&_th]:bg-slate-200 dark:[&_th]:bg-slate-600 [&_th]:text-left [&_th]:align-top [&_td]:align-top [&_th]:border [&_td]:border [&_th]:p-2 [&_td]:p-2">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
+                          table: ({ children }) => <div className="overflow-x-auto"><table className="w-full border-collapse">{children}</table></div>,
+                        }}>
+                          {msg.content.replace(/<br\s*\/?\s*>/gi, " ")}
+                        </ReactMarkdown>
+                      </div>
+                    ) : (
+                      <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{msg.content}</p>
+                    )}
                   </div>
 
                   {msg.role === "user" && (
@@ -358,6 +291,15 @@ export default function AIAdvisorPage() {
           {/* Input Area */}
           <div className="border-t border-slate-200 dark:border-slate-700 p-4 bg-slate-50 dark:bg-slate-700 flex-shrink-0">
             <div className="flex space-x-3">
+              <label className="inline-flex items-center cursor-pointer px-2">
+                <FileText className="h-4 w-4 mr-1" /> Upload
+                <input type="file" className="sr-only" accept=".pdf,.docx,.txt" disabled={isTyping}
+                  onChange={event => {
+                    const file = event.target.files?.[0]
+                    event.target.value = ""
+                    if (file) void handleUpload(file)
+                  }} />
+              </label>
               <Input
                 value={inputMessage}
                 onChange={(e) => setInputMessage(e.target.value)}

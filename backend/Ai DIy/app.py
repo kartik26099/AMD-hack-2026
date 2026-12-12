@@ -19,7 +19,7 @@ import sys
 load_dotenv()
 
 # Set up logging FIRST
-logging.basicConfig(level=logging.DEBUG)
+logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 # Import emotion detection module AFTER logger is set up
@@ -51,12 +51,6 @@ CORS(app, origins=[
 
 # Configuration - Use environment variables for security
 GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
-print(f"🔑 Gemini API Key Status: {'✅ Configured' if GEMINI_API_KEY else '❌ Not found'}")
-if GEMINI_API_KEY:
-    print(f"🔑 Gemini API Key (first 10 chars): {GEMINI_API_KEY[5:]}...")
-else:
-    print("⚠️ No Gemini API key found - using fallback configuration")
-
 SCRAPINGDOG_API_KEY = os.getenv('SCRAPINGDOG_API_KEY')  
 
 # GitHub API credentials
@@ -74,8 +68,8 @@ AZURE_TOKEN = os.getenv('AZURE_TOKEN')
 # Configure Gemini AI
 try:
     print(f"🤖 Attempting to configure Gemini AI...")
-    genai.configure(api_key=GEMINI_API_KEY)
-    model = genai.GenerativeModel('gemini-1.5-flash')
+    genai.configure(api_key=GEMINI_API_KEY, transport='rest')
+    model = genai.GenerativeModel(os.getenv('DIY_MODEL') or 'gemini-flash-lite-latest')
     logger.info("Gemini AI configured successfully")
     print("✅ Gemini AI configured successfully")
 except Exception as e:
@@ -97,10 +91,16 @@ def extract_video_id(youtube_url_or_id):
         logger.error(f"Error extracting video ID: {str(e)}")
         return None
 
+def list_video_transcripts(video_id):
+    if hasattr(YouTubeTranscriptApi, "list_transcripts"):
+        return YouTubeTranscriptApi.list_transcripts(video_id)
+    return YouTubeTranscriptApi().list(video_id)
+
+
 def get_available_languages(video_id):
     """Get list of available transcript languages for a video"""
     try:
-        transcript_list = YouTubeTranscriptApi.list_transcripts(video_id)
+        transcript_list = list_video_transcripts(video_id)
         available_languages = []
         for transcript in transcript_list:
             available_languages.append({
@@ -120,7 +120,7 @@ def get_transcript(video_id, preferred_languages=['en'], translate_to=None):
         if not video_id:
             return "No video ID provided"
             
-        transcript_list = YouTubeTranscriptApi.list_transcripts(video_id)
+        transcript_list = list_video_transcripts(video_id)
         transcript = None
         
         for lang in preferred_languages:
@@ -178,7 +178,7 @@ def assess_knowledge_level(description, skill_level):
         STRENGTHS: [strengths mentioned]
         """
         
-        response = model.generate_content(prompt)
+        response = model.generate_content(prompt, request_options={"timeout": 65, "retry": None})
         assessment_text = response.text.strip()
         
         # Parse the assessment
@@ -219,7 +219,7 @@ def extract_keywords_from_topic(topic, transcript_content="", user_description="
         Return only the keywords separated by commas, nothing else.
         """
         
-        response = model.generate_content(prompt)
+        response = model.generate_content(prompt, request_options={"timeout": 65, "retry": None})
         keywords = response.text.strip()
         keyword_list = [kw.strip() for kw in keywords.split(',')]
         logger.info(f"Generated keywords: {keyword_list}")
@@ -318,7 +318,7 @@ def get_dataset_recommendations(topic, skill_level):
         Return only the dataset names and sources, one per line.
         """
         
-        response = model.generate_content(prompt)
+        response = model.generate_content(prompt, request_options={"timeout": 65, "retry": None})
         datasets = response.text.strip().split('\n')
         return [ds.strip() for ds in datasets if ds.strip()]
         
@@ -339,7 +339,7 @@ def get_github_search_keywords(project_idea):
             "No numbering, no extra symbols. Just a list of clean search queries."
         )
 
-        response = model.generate_content(prompt)
+        response = model.generate_content(prompt, request_options={"timeout": 65, "retry": None})
         raw = response.text.strip()
         keywords = [re.sub(r'^[\\-#]+\s', '', line).strip() for line in raw.splitlines() if line.strip()]
         return keywords or [project_idea]  # Fallback to project idea
@@ -413,7 +413,7 @@ def explain_repo(project_idea, repo):
             "CUSTOMIZATION: [Brief note about what customization is needed]"
         )
 
-        response = model.generate_content(prompt)
+        response = model.generate_content(prompt, request_options={"timeout": 65, "retry": None})
         text = response.text.strip()
         
         # Parse the structured response
@@ -541,7 +541,7 @@ def suggest_tools(project_idea, category="software", project_title="", project_o
                 "Use Indian currency (₹) for all prices and avoid any special formatting characters."
             )
             
-            response = model.generate_content(prompt)
+            response = model.generate_content(prompt, request_options={"timeout": 65, "retry": None})
             hardware_suggestions = response.text.strip()
             
             # Extract components for shopping search
@@ -627,7 +627,7 @@ DESCRIPTION: [Brief explanation of tool selection strategy and how these tools w
 Make sure all suggestions are directly relevant to the specific project requirements and will help the user build exactly what they described.
             """
 
-            response = model.generate_content(prompt)
+            response = model.generate_content(prompt, request_options={"timeout": 65, "retry": None})
             text = response.text.strip()
             
             # Parse the response
@@ -875,7 +875,7 @@ def extract_software_tools_from_suggestions(tools_text):
         lines = tools_text.split('\n')
         
         for line in lines:
-            line = line.strip()
+            line = line.strip().replace('**', '').lstrip('# ')
             if not line:
                 continue
                 
@@ -960,7 +960,7 @@ Generate 5-8 specific tools that are directly relevant to building this project.
         logger.info(f"Raw projects data: {user_previous_projects_raw}")
         logger.info(f"Processed skills: {user_skills}")
         logger.info(f"Processed projects: {user_previous_projects}")
-        response = model.generate_content(prompt)
+        response = model.generate_content(prompt, request_options={"timeout": 65, "retry": None})
         tools_text = response.text.strip()
         
         # Parse the tools into structured data
@@ -1058,8 +1058,7 @@ def generate_project_task(topic, transcript_content, available_time, user_skill_
     """Generate a complete project task with roadmap"""
     try:
         if not model:
-            logger.warning("No AI model available, using fallback project")
-            return create_fallback_project(topic, available_time, user_skill_level, user_description, youtube_videos)
+            raise RuntimeError("Could not generate a project with Gemini. Check your Gemini configuration and try again.")
         
         is_ml = is_ml_related_topic(topic, user_description)
         
@@ -1198,7 +1197,7 @@ REMEMBER: The TOOLS & MATERIALS section is CRITICAL. Provide SPECIFIC tools with
         logger.info(f"Raw projects data: {user_previous_projects_raw}")
         logger.info(f"Processed skills: {user_skills}")
         logger.info(f"Processed projects: {user_previous_projects}")
-        response = model.generate_content(prompt)
+        response = model.generate_content(prompt, request_options={"timeout": 65, "retry": None})
         project_text = response.text.strip()
         
         logger.info(f"AI response received, length: {len(project_text)}")
@@ -1207,6 +1206,8 @@ REMEMBER: The TOOLS & MATERIALS section is CRITICAL. Provide SPECIFIC tools with
         # Parse the project text into structured data
         parsed_sections = parse_project_text(project_text)
         
+        if not parsed_sections.get('project_roadmap'):
+            raise ValueError('Missing project phases')
         # Map parsed sections to expected keys
         project_data = {
             'project_title': parsed_sections.get('project_title', f"DIY Project: {topic}"),
@@ -1388,8 +1389,7 @@ REMEMBER: The TOOLS & MATERIALS section is CRITICAL. Provide SPECIFIC tools with
         
     except Exception as e:
         logger.error(f"Error generating project task: {str(e)}")
-        logger.info("Falling back to fallback project due to error")
-        return create_fallback_project(topic, available_time, user_skill_level, user_description, youtube_videos)
+        raise RuntimeError("Could not generate a project with Gemini. Check your Gemini configuration and try again.")
 
 def distribute_videos_to_phases(videos, topic, skill_level):
     """Distribute YouTube videos across project phases based on relevance"""
@@ -1696,7 +1696,7 @@ def clean_tools_and_materials(tools_text):
         cleaned_lines = []
         
         for line in lines:
-            line = line.strip()
+            line = line.strip().replace('**', '').lstrip('# ')
             if not line:
                 continue
                 
@@ -1752,7 +1752,7 @@ def parse_project_text(project_text):
         ]
         
         for line in lines:
-            line = line.strip()
+            line = line.strip().replace('**', '').lstrip('# ')
             if not line:
                 continue
                 
@@ -1834,7 +1834,7 @@ def generate_excalidraw_diagram(project_data):
         Return only the JSON object, no additional text.
         """
         
-        response = model.generate_content(prompt)
+        response = model.generate_content(prompt, request_options={"timeout": 65, "retry": None})
         diagram_data = response.text.strip()
         
         # Try to parse the JSON response
@@ -2058,7 +2058,7 @@ Make it:
 Return only the Mermaid code, no additional text.
         """
         
-        response = model.generate_content(prompt)
+        response = model.generate_content(prompt, request_options={"timeout": 65, "retry": None})
         mermaid_code = response.text.strip()
         
         # Clean up the response
@@ -2394,8 +2394,8 @@ def api_generate_roadmap():
         return jsonify(response_data)
         
     except Exception as e:
-        logger.error(f"Error in generate_roadmap API: {str(e)}")
-        return jsonify({'success': False, 'error': str(e)})
+        logger.exception("Roadmap generation failed")
+        return jsonify(success=False, error="Could not generate a roadmap. Please retry."), 502
 
 @app.route('/api/available-languages', methods=['POST'])
 def api_available_languages():
@@ -2564,7 +2564,7 @@ def generate_timeline_from_roadmap(project_data, available_time):
         Return as JSON array. Make it project-specific, not generic.
         """
         
-        response = model.generate_content(prompt)
+        response = model.generate_content(prompt, request_options={"timeout": 65, "retry": None})
         timeline_text = response.text.strip()
         
         # Try to parse JSON from the response

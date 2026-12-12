@@ -1,5 +1,7 @@
 "use client"
 
+import { serviceUrl } from "@/lib/service-url"
+
 import { useState, useRef, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -11,15 +13,28 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Input } from "@/components/ui/input"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
-import { useToast } from "@/components/ui/use-toast"
 import { Progress } from "@/components/ui/progress"
 
 // API Base URL
-const API_BASE_URL = process.env.NEXT_PUBLIC_AI_FACULTY_API_URL || "http://localhost:4002"
+const API_BASE_URL = process.env.NEXT_PUBLIC_AI_FACULTY_API_URL || serviceUrl("faculty", 5000)
+
+async function facultyRequest(path: string, payload?: FormData | Record<string, unknown>) {
+  const form = payload instanceof FormData
+  const response = await fetch(`${API_BASE_URL}/${path}`, {
+    method: payload ? "POST" : "GET",
+    headers: payload && !form ? { "Content-Type": "application/json" } : undefined,
+    body: form ? payload : JSON.stringify(payload),
+  })
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+    throw new Error(data.error || `Faculty request failed (HTTP ${response.status}).`)
+  }
+  return response.json()
+}
 
 // Types
 interface Document {
-  id: number
+  id: number | string
   title: string
   chunk_count?: number
   uploaded_at?: string
@@ -48,13 +63,11 @@ interface ChatMessage {
 }
 
 export default function AIFacultyPage() {
-  const { toast } = useToast()
 
   // State management
   const [uploadedFile, setUploadedFile] = useState<File | null>(null)
   const [isProcessing, setIsProcessing] = useState(false)
   const [currentDocument, setCurrentDocument] = useState<Document | null>(null)
-  const [availableDocuments, setAvailableDocuments] = useState<Document[]>([])
   const [quiz, setQuiz] = useState<QuizQuestion[]>([])
   const [userAnswers, setUserAnswers] = useState<Record<number, number>>({})
   const [quizResults, setQuizResults] = useState<QuizResult | null>(null)
@@ -62,7 +75,7 @@ export default function AIFacultyPage() {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
     {
       role: "assistant",
-      content: "Hello! I'm your AI Faculty specializing in Machine Learning. Upload an ML document to generate a quiz, or ask me any questions about ML concepts."
+      content: "Upload a document to generate a quiz and ask questions about its contents."
     }
   ])
   const [chatInput, setChatInput] = useState("")
@@ -70,6 +83,8 @@ export default function AIFacultyPage() {
   const [isGeneratingQuiz, setIsGeneratingQuiz] = useState(false)
   const [isEvaluating, setIsEvaluating] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const busy = isProcessing || isGeneratingQuiz || isEvaluating || isChatLoading
 
   // Refs for scrolling
   const chatEndRef = useRef<HTMLDivElement>(null)
@@ -107,26 +122,10 @@ export default function AIFacultyPage() {
     return () => window.removeEventListener('error', handleError)
   }, [])
 
-  // Load available documents on component mount
-  useEffect(() => {
-    loadAvailableDocuments()
-  }, [])
-
-  const loadAvailableDocuments = async () => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/documents/detailed`)
-      if (response.ok) {
-        const documents = await response.json()
-        setAvailableDocuments(documents)
-      }
-    } catch (error) {
-      console.error("Failed to load documents:", error)
-    }
-  }
-
   // File upload handlers
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
+    event.target.value = ""
     if (file) {
       setUploadedFile(file)
       processDocument(file)
@@ -140,7 +139,7 @@ export default function AIFacultyPage() {
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault()
     const files = e.dataTransfer.files
-    if (files.length > 0) {
+    if (!busy && files.length > 0) {
       setUploadedFile(files[0])
       processDocument(files[0])
     }
@@ -154,182 +153,74 @@ export default function AIFacultyPage() {
     setChatMessages([])
     setUserAnswers({})
 
-    setTimeout(async () => {
-      // Fake successful document processing
-      setCurrentDocument({
-        id: Math.floor(Math.random() * 1000),
-        title: file.name
-      })
-
-      toast({
-        title: "Document Uploaded",
-        description: "Your document has been processed successfully!",
-      })
-
-      // Auto-generate quiz
-      await generateQuiz(0)
+    setError(null)
+    setCurrentDocument(null)
+    try {
+      const form = new FormData()
+      form.append("file", file)
+      const doc = await facultyRequest("upload-document", form)
+      setCurrentDocument({ id: doc.document_id, title: doc.title })
+      await generateQuiz(doc.document_id)
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Upload failed.")
+    } finally {
       setIsProcessing(false)
-    }, 1500)
+    }
   }
 
-  const generateQuiz = async (docId: number) => {
+  const generateQuiz = async (docId: Document["id"]) => {
     setIsGeneratingQuiz(true)
-
-    setTimeout(() => {
-      const mlQuiz: QuizQuestion[] = [
-        {
-          question: "What is Supervised Learning?",
-          options: ["Training with labeled data", "Training without labeled data", "Learning through rewards", "Filtering unneeded data"],
-          correct_index: 0,
-          topic: "Supervised Learning"
-        },
-        {
-          question: "Which of the following is Unsupervised Learning?",
-          options: ["Predicting house prices", "Spam detection", "Customer segmentation", "A chess AI"],
-          correct_index: 2,
-          topic: "Unsupervised Learning"
-        },
-        {
-          question: "What problem does 'Overfitting' describe?",
-          options: ["Model predicts perfectly on new data", "Model learns training noise too well", "Model is too simple", "Too much data"],
-          correct_index: 1,
-          topic: "Model Evaluation"
-        },
-        {
-          question: "Which algorithm is used for Classification problems?",
-          options: ["Linear Regression", "K-Means", "Logistic Regression", "PCA"],
-          correct_index: 2,
-          topic: "Classification"
-        },
-        {
-          question: "What is 'Gradient Descent'?",
-          options: ["Increasing learning rate", "Minimizing loss function", "Cleaning missing data", "Visualizing high-dimensions"],
-          correct_index: 1,
-          topic: "Optimization"
-        },
-        {
-          question: "In Reinforcement Learning, what is the 'Agent's goal?",
-          options: ["Label data correctly", "Maximize cumulative reward", "Cluster environments", "Reduce dimensions"],
-          correct_index: 1,
-          topic: "Reinforcement Learning"
-        },
-        {
-          question: "Best metric for highly imbalanced data?",
-          options: ["Accuracy", "Mean Squared Error", "F1 Score", "R-squared"],
-          correct_index: 2,
-          topic: "Model Evaluation"
-        },
-        {
-          question: "What is a Neural Network 'Epoch'?",
-          options: ["Forward pass of one image", "One complete pass through training dataset", "Activation function", "Updating weights once"],
-          correct_index: 1,
-          topic: "Neural Networks"
-        },
-        {
-          question: "Technique to randomly drop neurons during training?",
-          options: ["Batch Normalization", "Data Augmentation", "Early Stopping", "Dropout"],
-          correct_index: 3,
-          topic: "Regularization"
-        },
-        {
-          question: "Converts text words into numerical vectors?",
-          options: ["Word Embeddings", "Softmax Layer", "Pooling Layer", "Gradient Clipping"],
-          correct_index: 0,
-          topic: "NLP"
-        }
-      ]
-
-      setQuiz(mlQuiz)
+    setError(null)
+    try {
+      const data = await facultyRequest("generate-quiz", { doc_id: docId })
+      setQuiz(data.quiz)
       setUserAnswers({})
-
-      toast({
-        title: "Quiz Generated",
-        description: `Generated ${mlQuiz.length} Machine Learning questions based on your file!`,
-      })
-
+      setQuizResults(null)
+      setShowResults(false)
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Quiz generation failed.")
+    } finally {
       setIsGeneratingQuiz(false)
-    }, 1500)
+    }
   }
 
   const handleQuizSubmit = async () => {
-    if (quiz.length === 0) return
-
+    if (!currentDocument || !quiz.length) return
     setIsEvaluating(true)
-
-    setTimeout(() => {
-      let correct = 0
-      const detailed = quiz.map((q, i) => {
-        const isCorrect = userAnswers[i] === q.correct_index
-        if (isCorrect) correct++
-        return {
-          question: q.question,
-          user_answer: userAnswers[i] !== undefined ? q.options[userAnswers[i]] : "No answer",
-          correct_answer: q.options[q.correct_index],
-          is_correct: isCorrect,
-          explanation: isCorrect ? "Great job, you nailed it!" : `The correct ML concept is: ${q.options[q.correct_index]}`
-        }
+    setError(null)
+    try {
+      const result = await facultyRequest("evaluate-quiz", {
+        doc_id: currentDocument.id, quiz, answers: userAnswers,
       })
-
-      const total = quiz.length
-      const percentage = (correct / total) * 100
-
-      const results: QuizResult = {
-        score: correct,
-        total: total,
-        percentage: percentage,
-        topic_analysis: {
-          "Machine Learning Concepts": {
-            correct: correct,
-            total: total,
-            accuracy: correct / total,
-            status: (correct / total) >= 0.8 ? 'strong' : (correct / total) >= 0.6 ? 'satisfactory' : 'weak'
-          }
-        },
-        detailed_results: detailed,
-        overall_insights: {
-          performance_level: percentage >= 80 ? "Excellent" : percentage >= 60 ? "Good" : "Needs Review",
-          message: percentage >= 80 ? "Outstanding grasp of Machine Learning concepts!" : "Keep studying the fundamentals, you'll get there!",
-          recommendations: [
-            "Review the difference between Supervised and Unsupervised Learning.",
-            "Practice identifying signs of Overfitting in models.",
-            "Understand when to use different evaluation metrics like F1 Score."
-          ]
-        }
-      }
-
-      setQuizResults(results)
+      setQuizResults(result)
       setShowResults(true)
-
-      toast({
-        title: "Quiz Submitted!",
-        description: `You scored ${results.score}/${results.total} (${results.percentage.toFixed(1)}%)`,
-      })
-
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Quiz evaluation failed.")
+    } finally {
       setIsEvaluating(false)
-    }, 1500)
+    }
   }
 
   const handleChatSubmit = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault()
-    if (!chatInput.trim()) return
-
-    const messageToSend = chatInput.trim()
-    const userMessage: ChatMessage = { role: "user", content: messageToSend }
-    setChatMessages(prev => [...prev, userMessage])
+    e?.preventDefault()
+    const message = chatInput.trim()
+    if (!message || !currentDocument || isChatLoading) return
     setChatInput("")
+    setError(null)
     setIsChatLoading(true)
-
-    setTimeout(() => {
-      const mlResponse = "That is a great question about ML. Depending on your use case, you should choose between models like Random Forests for tabular data or Neural Networks for unstructured data like images and text. Let me know if you want to explore the mathematics behind it!"
-
-      const assistantMessage: ChatMessage = {
-        role: "assistant",
-        content: mlResponse,
-        sources: [{ document_title: "Machine Learning Basics Docs", document_id: "ml-docs-1" }]
-      }
-      setChatMessages(prev => [...prev, assistantMessage])
+    setChatMessages(prev => [...prev, { role: "user", content: message }])
+    try {
+      const data = await facultyRequest("chat", {
+        message, doc_id: currentDocument.id, conversation_history: chatMessages,
+      })
+      setChatMessages(prev => [...prev, { role: "assistant", content: data.response, sources: data.sources }])
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Faculty chat failed.")
+      setChatMessages(prev => prev.slice(0, -1))
+      setChatInput(message)
+    } finally {
       setIsChatLoading(false)
-    }, 1500)
+    }
   }
 
   const resetQuiz = () => {
@@ -399,6 +290,7 @@ export default function AIFacultyPage() {
                 <p className="text-xs text-muted-foreground">Supports PDF, DOCX, TXT (Max 15MB)</p>
                 <input
                   id="file-upload"
+                  disabled={busy}
                   type="file"
                   accept=".pdf,.docx,.txt"
                   onChange={handleFileUpload}
@@ -434,6 +326,7 @@ export default function AIFacultyPage() {
                             setError(null)
                           }}
                           className="flex-shrink-0 ml-2"
+                          disabled={busy}
                           title="Remove document"
                         >
                           <X className="w-3 h-3" />
@@ -458,7 +351,7 @@ export default function AIFacultyPage() {
                 <div className="mt-4">
                   <Button
                     onClick={() => generateQuiz(currentDocument.id)}
-                    disabled={isGeneratingQuiz}
+                    disabled={busy}
                     className="w-full"
                   >
                     {isGeneratingQuiz ? (
@@ -834,7 +727,7 @@ export default function AIFacultyPage() {
                     {/* Document Context */}
 
 
-                    {availableDocuments.length === 0 && (
+                    {!currentDocument && (
                       <div className="mb-4 p-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
                         <div className="flex items-center gap-2 mb-2">
                           <AlertCircle className="h-4 w-4 text-yellow-600" />
@@ -935,13 +828,13 @@ export default function AIFacultyPage() {
                                 handleChatSubmit()
                               }
                             }}
-                            placeholder={availableDocuments.length > 0 ? "Ask a question about your document..." : "Upload a document first to start chatting..."}
+                            placeholder={currentDocument ? "Ask a question about your document..." : "Upload a document first to start chatting..."}
                             className="flex-1 bg-background border-border focus:border-primary"
-                            disabled={isChatLoading || availableDocuments.length === 0}
+                            disabled={isChatLoading || !currentDocument}
                           />
                           <Button
                             type="submit"
-                            disabled={!chatInput.trim() || isChatLoading || availableDocuments.length === 0}
+                            disabled={!chatInput.trim() || isChatLoading || !currentDocument}
                             className="bg-primary hover:bg-primary/90 text-primary-foreground px-6"
                           >
                             {isChatLoading ? (

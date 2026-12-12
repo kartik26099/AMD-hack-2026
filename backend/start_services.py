@@ -165,6 +165,10 @@ class ServiceManager:
             # Wait a moment to see if it starts successfully
             time.sleep(2)
             if process.poll() is None:
+                # Services keep logging after startup. An unread pipe can block
+                # their request threads once the OS buffer fills.
+                for stream in (process.stdout, process.stderr):
+                    threading.Thread(target=self.drain_output, args=(stream,), daemon=True).start()
                 print(f"[OK] {config['description']} started successfully (PID: {process.pid})")
                 return True
             else:
@@ -178,6 +182,12 @@ class ServiceManager:
             print(f"[ERROR] Error starting {config['description']}: {str(e)}")
             return False
     
+    @staticmethod
+    def drain_output(stream):
+        with stream:
+            while stream.buffer.read(65536):
+                pass
+
     def stop_service(self, service_name: str):
         """Stop a single service"""
         if service_name in self.processes:

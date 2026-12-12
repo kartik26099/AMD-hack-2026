@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useToast } from '@/hooks/use-toast';
+import { useToast } from '@/components/ui/use-toast';
 import { Loader2, UploadCloud, Search } from 'lucide-react';
 
 interface Job {
@@ -62,7 +62,10 @@ export default function AiPlacementPage() {
     formData.append('package', packageAmount);
 
     try {
-      const response = await fetch('http://localhost:5000/api/job-search', {
+      const jobSearch = process.env.NEXT_PUBLIC_JOB_SEARCH_URL ||
+        (process.env.NODE_ENV === "development" ? "http://localhost:5000/api/job-search" : "")
+      if (!jobSearch) throw new Error("Job search is unavailable on this deployment.")
+      const response = await fetch(jobSearch, {
         method: 'POST',
         body: formData,
       });

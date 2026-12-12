@@ -2,4 +2,5 @@ Flask
 python-dotenv
 google-generativeai
 requests
-flask_cors 
+flask_cors
+pydantic>=2,<3

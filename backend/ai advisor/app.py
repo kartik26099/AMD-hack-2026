@@ -27,24 +27,6 @@ CORS(app, origins=[
     "http://127.0.0.1:3000"   # Keep for backward compatibility
 ])
 
-# BRUTE FORCE CORS - Allow everything
-@app.after_request
-def after_request(response):
-    response.headers.add('Access-Control-Allow-Origin', '*')
-    response.headers.add('Access-Control-Allow-Headers', 'Content-Type,Authorization')
-    response.headers.add('Access-Control-Allow-Methods', 'GET,PUT,POST,DELETE,OPTIONS')
-    return response
-
-# Global OPTIONS handler
-@app.route('/', defaults={'path': ''}, methods=['OPTIONS'])
-@app.route('/<path:path>', methods=['OPTIONS'])
-def handle_options(path):
-    response = app.make_response('')
-    response.headers.add('Access-Control-Allow-Origin', '*')
-    response.headers.add('Access-Control-Allow-Headers', 'Content-Type,Authorization')
-    response.headers.add('Access-Control-Allow-Methods', 'GET,PUT,POST,DELETE,OPTIONS')
-    return response, 200
-
 # In-memory storage for chat sessions
 chat_sessions = {}
 
@@ -79,7 +61,7 @@ def advisor():
         doc_id = None
         document_metadata = None
         
-        for msg in chat_history:
+        for msg in reversed(chat_history):
             if msg.role == "system" and msg.content.startswith("DOCUMENT_REFERENCE:"):
                 try:
                     doc_info = json.loads(msg.content.replace("DOCUMENT_REFERENCE:", "").strip())
@@ -215,7 +197,7 @@ def upload_file():
         if file and allowed_file(file.filename):
             # Secure the filename and save to temp location
             filename = secure_filename(file.filename)
-            file_path = os.path.join(app.config['UPLOAD_FOLDER'], f"{session_id}_{filename}")
+            file_path = os.path.join(app.config['UPLOAD_FOLDER'], f"{uuid.uuid4().hex}_{filename}")
             file.save(file_path)
             
             # Process the document and get analysis - Run async function in sync context
@@ -226,6 +208,10 @@ def upload_file():
             finally:
                 loop.close()
             
+            if "error" in result:
+                os.remove(file_path)
+                return jsonify(error=result["error"]), 422
+
             # Initialize session if doesn't exist
             if session_id not in chat_sessions:
                 chat_sessions[session_id] = []
@@ -303,7 +289,7 @@ def generate_quiz():
         finally:
             loop.close()
 
-        return jsonify(quiz_json)
+        return jsonify(quiz_json), 502 if "error" in quiz_json else 200
 
     except Exception as e:
         logger.error(f"Error in generate_quiz endpoint: {str(e)}")

@@ -2,6 +2,10 @@ from flask import Flask, request, jsonify
 import requests
 import os
 import json
+from concurrent.futures import ThreadPoolExecutor
+from dotenv import load_dotenv
+
+load_dotenv()
 from flask_cors import CORS
 import time
 from datetime import datetime
@@ -19,7 +23,7 @@ API_CONFIG = {
     'scrapingdog': {
         'scholar_url': "https://api.scrapingdog.com/google_scholar",
         'youtube_url': "https://api.scrapingdog.com/youtube/search",
-        'api_key': os.getenv('Scholarly_api')
+        'api_key': os.getenv('SCRAPINGDOG_API_KEY') or os.getenv('Scholarly_api')
     },
     'fallback': {
         'enabled': True,
@@ -422,13 +426,8 @@ def clean_youtube_data(data):
     """Clean and extract relevant YouTube data"""
     videos = []
     
-    # For debugging - log the structure of the data
-    print("YouTube API Response Structure:")
-    print(json.dumps(data, indent=2))
-    
-    # Process all possible paths where videos might be found
-    possible_paths = ['channels_new_to_you', 'from_related_searches', 'videos', 'results']
-    
+    possible_paths = ["video_results", "videos", "results"]
+
     for path in possible_paths:
         if path in data and isinstance(data[path], list):
             for item in data[path]:
@@ -467,139 +466,83 @@ def clean_youtube_data(data):
     return videos
 
 def make_api_request(url, params, service_name):
-    """Make API request with proper error handling"""
     try:
-        print(f"Making {service_name} API request: {url} with params: {params}")
-        response = requests.get(url, params=params, timeout=15)
-        print(f"{service_name} API response status: {response.status_code}")
-        
-        if response.status_code == 200:
-            return response.json(), None
-        elif response.status_code == 403:
-            error_msg = f"{service_name} API limit reached. Please upgrade your account or try again later."
-            print(f"{service_name} API error: {error_msg}")
-            return None, error_msg
-        else:
-            error_msg = f"{service_name} API error: {response.status_code} - {response.text}"
-            print(error_msg)
-            return None, error_msg
-            
-    except requests.exceptions.Timeout:
-        error_msg = f"{service_name} API request timed out"
-        print(error_msg)
-        return None, error_msg
-    except requests.exceptions.RequestException as e:
-        error_msg = f"{service_name} API request failed: {str(e)}"
-        print(error_msg)
-        return None, error_msg
-    except Exception as e:
-        error_msg = f"Unexpected error with {service_name} API: {str(e)}"
-        print(error_msg)
-        return None, error_msg
+        response = requests.get(url, params=params, timeout=12)
+        response.raise_for_status()
+        return response.json(), None
+    except requests.HTTPError as exc:
+        return None, f"{service_name} unavailable (HTTP {exc.response.status_code})."
+    except (requests.RequestException, ValueError):
+        return None, f"{service_name} search unavailable."
+
+
+def find_papers(query):
+    config = API_CONFIG["scrapingdog"]
+    key = os.getenv("Scholarly_api") or config["api_key"]
+    if key:
+        data, _ = make_api_request(config["scholar_url"], {
+            "api_key": key, "query": query, "language": "en", "page": 0, "results": 10,
+        }, "Scholar")
+        if isinstance(data, dict):
+            papers = [row for row in data.get("scholar_results") or []
+                      if row.get("title") and row.get("link")]
+            if papers:
+                return papers, "Google Scholar", None
+
+    data, error = make_api_request("https://api.crossref.org/works", {
+        "query.bibliographic": query, "rows": 10,
+        "select": "title,URL,container-title,publisher,author",
+    }, "Crossref")
+    articles = []
+    for item in (data or {}).get("message", {}).get("items", []):
+        if not item.get("title") or not item.get("URL"):
+            continue
+        publication = (item.get("container-title") or [item.get("publisher") or "Crossref"])[0]
+        authors = [author.get("family") or author.get("name") for author in item.get("author", [])]
+        articles.append({
+            "title": item["title"][0], "link": item["URL"],
+            "publication_info": {"summary": publication},
+            "snippet": ", ".join(filter(None, authors[:5])) or publication,
+        })
+    return articles, "Crossref", error
+
+
+def find_videos(query):
+    config = API_CONFIG["scrapingdog"]
+    if not config["api_key"]:
+        return [], "YouTube search requires a ScrapingDog key."
+    data, error = make_api_request(config["youtube_url"], {
+        "api_key": config["api_key"], "search_query": query, "country": "us", "language": "en",
+    }, "YouTube")
+    videos = clean_youtube_data(data) if data else []
+    return [v for v in videos if v["link"]][:10], error
+
 
 @app.route('/search', methods=['GET'])
 def search_api():
-    query = request.args.get('query', '')
+    query = request.args.get("query", "").strip()
     if not query:
-        return jsonify({"error": "Query parameter is required"}), 400
-    
-    # Check cache first
-    cache_key = f"search_{query.lower().replace(' ', '_')}"
-    cached_result = get_cached_data(cache_key)
-    if cached_result:
-        print(f"Returning cached result for query: {query}")
-        return jsonify(cached_result)
-    
-    results = {
-        'scholar': [],
-        'youtube': [],
-        'api_status': {
-            'scholar': 'curated',
-            'youtube': 'curated'
-        },
-        'errors': []
+        return jsonify(error="Query parameter is required"), 400
+    if request.args.get("use_api", "true").lower() == "false":
+        return jsonify(scholar=get_curated_scholar_data(query), youtube=get_curated_youtube_data(query),
+                       api_status={"scholar": "curated", "youtube": "curated"}, errors=[])
+    key = "live:" + query.casefold()
+    cached = get_cached_data(key)
+    if cached:
+        return jsonify(cached)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        papers = pool.submit(find_papers, query)
+        videos, video_error = find_videos(query)
+        articles, source, paper_error = papers.result()
+    result = {
+        "scholar": articles, "youtube": videos,
+        "api_status": {"scholar": source, "youtube": "error" if video_error else "success"},
+        "errors": [error for error in (paper_error, video_error) if error],
     }
-    
-    # Always provide curated resources first
-    results['scholar'] = get_curated_scholar_data(query)
-    results['youtube'] = get_curated_youtube_data(query)
-    
-    # Only try API calls if we have a valid API key and user specifically requests it
-    use_api = request.args.get('use_api', 'false').lower() == 'true'
-    api_key_available = bool(API_CONFIG['scrapingdog']['api_key'])
-    
-    if use_api and api_key_available:
-        print(f"API requested for query: {query}")
-        
-        # Google Scholar API request
-        scholar_params = {
-            "api_key": API_CONFIG['scrapingdog']['api_key'],
-            "query": query,
-            "language": "en",
-            "page": 0,
-            "results": 10
-        }
-        
-        scholar_data, scholar_error = make_api_request(
-            API_CONFIG['scrapingdog']['scholar_url'], 
-            scholar_params, 
-            'Scholar'
-        )
-        
-        if scholar_data:
-            if isinstance(scholar_data, dict) and 'scholar_results' in scholar_data:
-                # Combine API results with curated results
-                api_results = scholar_data['scholar_results']
-                results['scholar'] = api_results + results['scholar'][:2]  # Keep top 2 curated as backup
-                results['api_status']['scholar'] = 'success'
-            else:
-                print("Unexpected Scholar API response format:", scholar_data)
-                results['api_status']['scholar'] = 'error'
-                results['errors'].append("Unexpected Scholar API response format")
-        else:
-            results['api_status']['scholar'] = 'error'
-            results['errors'].append(scholar_error)
-        
-        # YouTube API request
-        youtube_params = {
-            "api_key": API_CONFIG['scrapingdog']['api_key'],
-            "search_query": query,
-            "country": "us",
-            "language": "en",
-            "sp": "",
-        }
-        
-        youtube_data, youtube_error = make_api_request(
-            API_CONFIG['scrapingdog']['youtube_url'], 
-            youtube_params, 
-            'YouTube'
-        )
-        
-        if youtube_data:
-            api_videos = clean_youtube_data(youtube_data)
-            results['youtube'] = api_videos + results['youtube'][:2]  # Keep top 2 curated as backup
-            results['api_status']['youtube'] = 'success'
-        else:
-            results['api_status']['youtube'] = 'error'
-            results['errors'].append(youtube_error)
-    
-    # Include response info for debugging
-    response_info = {
-        'query': query,
-        'scholar_results_count': len(results['scholar']),
-        'youtube_results_count': len(results['youtube']),
-        'timestamp': datetime.now().isoformat(),
-        'cache_hit': False,
-        'data_source': 'curated' if not use_api else 'mixed'
-    }
-    
-    # Add the response info to the results
-    results['debug_info'] = response_info
-    
-    # Cache the result
-    set_cached_data(cache_key, results)
-    
-    return jsonify(results)
+    if not result["errors"]:
+        set_cached_data(key, result)
+    return jsonify(result)
+
 
 @app.route('/test_youtube', methods=['GET'])
 def test_youtube():

@@ -14,7 +14,6 @@ export function Footer() {
     "DIY Tools": [
       { name: "DIY Generator", href: "/diy-generator", icon: Sparkles },
       { name: "DIY Evaluator", href: "/diy-evaluator", icon: Target },
-      { name: "DIY Scheduler", href: "/scheduler", icon: Zap },
       { name: "Library", href: "/library", icon: BookOpen },
     ],
     "Company": [

@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: amd-learning-api
+    runtime: docker
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    healthCheckPath: /health
+    plan: standard
+    disk:
+      name: faculty-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: FRONTEND_ORIGINS
+        sync: false
+      - key: DOCUMENT_SIGNING_KEY
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: SCRAPINGDOG_API_KEY
+        sync: false

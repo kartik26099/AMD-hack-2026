@@ -56,12 +56,12 @@ export async function POST(request: NextRequest) {
     }
 
     // Simple matching logic - find someone with similar skills and availability
-    const requiredSkillsArray = required_skills.toLowerCase().split(',').map(s => s.trim());
+    const requiredSkillsArray = String(required_skills).toLowerCase().split(',').map(s => s.trim());
     let bestMatch = null;
     let bestScore = 0;
 
     for (const profile of potentialCollaborators || []) {
-      const profileSkills = profile.skills.toLowerCase().split(',').map(s => s.trim());
+      const profileSkills = String(profile.skills).toLowerCase().split(',').map(s => s.trim());
       
       // Calculate skill match score
       const skillMatches = requiredSkillsArray.filter(skill => 

@@ -1,5 +1,7 @@
 "use client"
 
+import { serviceUrl } from "@/lib/service-url"
+
 import type React from "react"
 
 import { useState, useRef, useEffect } from "react"
@@ -286,7 +288,7 @@ export default function DIYGeneratorPage() {
     return suggestions[category as keyof typeof suggestions] || suggestions.software
   }
 
-  const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4009"
+  const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || serviceUrl("generator", 5004)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -299,137 +301,51 @@ export default function DIYGeneratorPage() {
     setError(null)
 
     try {
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 1500));
-
-      // Hardcoded beginner linear regression project
-      const hardcodedRoadmap: ProjectRoadmap = {
-        title: "House Price Predictor: Beginner Linear Regression",
-        totalDuration: formData.availableHours ? `${formData.availableHours} hours` : "10 hours",
-        experienceLevel: "beginner",
-        projectOverview: "Learn the fundamentals of Machine Learning by building a Linear Regression model from scratch. You will use a real-world dataset to predict house prices based on features like square footage, number of bedrooms, and location.",
-        domain: "Machine Learning & Data Science",
-        isMlProject: true,
-        days: [
-          {
-            day: 1,
-            title: "Environment Setup & Data Exploration",
-            duration: "2 hours",
-            tasks: [
-              "Install Python, Jupyter Notebook, Pandas, and Scikit-Learn",
-              "Download the Ames Housing dataset from Kaggle",
-              "Load the dataset using Pandas and use .head(), .describe(), and .info() to understand the data",
-              "Identify missing values and basic outliers"
-            ],
-            materials: [],
-            resources: [],
-            milestone: false,
-            videos: [
-              { title: "Pandas Data Analysis Tutorial", channel: "Corey Schafer", view_count: "2.5M views", publish_date: "4 years ago", url: "#", thumbnail: "https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&q=80&w=300&h=200", duration: "45:00" }
-            ]
-          },
-          {
-            day: 2,
-            title: "Data Preprocessing & Feature Selection",
-            duration: "3 hours",
-            tasks: [
-              "Handle missing data by filling with medians or dropping rows",
-              "Select 3-5 numerical features (e.g., GrLivArea, TotalBsmtSF, GarageCars) strongly correlated with SalePrice",
-              "Plot scatter plots between features and the target variable using Matplotlib or Seaborn",
-              "Split the data into training (80%) and testing (20%) sets using train_test_split"
-            ],
-            materials: [],
-            resources: [],
-            milestone: false,
-            videos: [
-              { title: "Train Test Split - Machine Learning", channel: "StatQuest", view_count: "1.2M views", publish_date: "2 years ago", url: "#", thumbnail: "https://images.unsplash.com/photo-1543286386-713bdd548da4?auto=format&fit=crop&q=80&w=300&h=200", duration: "18:24" }
-            ]
-          },
-          {
-            day: 3,
-            title: "Model Training & Evaluation",
-            duration: "3 hours",
-            tasks: [
-              "Import LinearRegression from sklearn.linear_model",
-              "Fit the model using your training data",
-              "Predict house prices on the testing set",
-              "Calculate Mean Absolute Error (MAE) and Root Mean Squared Error (RMSE) to evaluate performance",
-              "Plot actual vs. predicted prices to visualize model fit"
-            ],
-            materials: [],
-            resources: [],
-            milestone: true,
-            videos: [
-              { title: "Linear Regression in Python using Scikit-Learn", channel: "Data School", view_count: "800K views", publish_date: "3 years ago", url: "#", thumbnail: "https://images.unsplash.com/photo-1504868584819-f8e8b4b6d7e3?auto=format&fit=crop&q=80&w=300&h=200", duration: "32:10" }
-            ]
-          },
-          {
-            day: 4,
-            title: "Documentation & Next Steps",
-            duration: "2 hours",
-            tasks: [
-              "Write a short conclusion detailing what features impacted house prices the most",
-              "Clean up your Jupyter Notebook and add Markdown comments explaining your steps",
-              "Upload the project to GitHub with a README.md file"
-            ],
-            materials: [],
-            resources: [],
-            milestone: false,
-            videos: []
-          }
-        ],
-        materials: [
-          "Python 3.8+",
-          "Jupyter Notebook or VS Code",
-          "Kaggle Account (for downloading datasets)"
-        ],
-        tools: [
-          "Pandas",
-          "NumPy",
-          "Scikit-Learn",
-          "Matplotlib / Seaborn"
-        ],
-        prerequisites: [
-          "Basic understanding of Python syntax",
-          "Familiarity with lists, dictionaries, and loops",
-          "Basic high school algebra (understanding y = mx + b)"
-        ],
-        learningObjectives: [
-          "Understand how Linear Regression makes predictions",
-          "Learn how to clean and prepare a dataset for machine learning",
-          "Evaluate a model using MAE and RMSE",
-          "Deploy a data science project structurally"
-        ],
-        commonPitfalls: "A common mistake is using 'SalePrice' in the training set features, which causes data leakage. Make sure to separate X (features) and y (target). Also, missing values will cause sklearn to crash, so always handle NaNs before fitting the model.",
-        successCriteria: "You have a working script that takes features of a house and outputs a predicted price with an RMSE lower than a plain baseline (predicting the average price).",
-        nextSteps: "Try adding categorical features (like Neighborhood) using One-Hot Encoding, or upgrade your model to a Random Forest Regressor to see if your predictions improve.",
-        datasets: [
-          "https://www.kaggle.com/c/house-prices-advanced-regression-techniques/data"
-        ],
-        videos: [
-          { title: "Linear Regression, Clearly Explained!!!", channel: "StatQuest", view_count: "3.5M views", publish_date: "5 years ago", url: "https://www.youtube.com/watch?v=7ArmBVF2dCs", thumbnail: "https://img.youtube.com/vi/7ArmBVF2dCs/maxresdefault.jpg", duration: "27:26" }
-        ],
-        knowledgeAssessment: "This project assumes no prior machine learning knowledge but requires you to understand how basic variables relate to one another mathematically.",
-        phaseVideos: {},
-        templatesHints: "Use `df.dropna()` for a quick, albeit destructive, way to handle missing data if you get stuck during preprocessing.",
-        githubTemplates: {
-          repositories: [],
-          tools: { type: 'software', tools: [], description: "" }
-        },
-        timeline: [
-          "Setup Environment",
-          "Data Analysis",
-          "Feature Selection",
-          "Model Training",
-          "Evaluation",
-          "Documentation"
-        ]
-      };
-
-      setRoadmap(hardcodedRoadmap);
-
-      toast.success("Your personalized Linear Regression project roadmap has been created successfully!");
-
+      const level = getExperienceLabel(formData.experienceLevel[0]).toLowerCase()
+      const response = await fetch(`${BACKEND_URL}/api/generate-roadmap`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topic: formData.topic.trim(),
+          available_time: `${formData.availableHours} hours`,
+          skill_level: level,
+          category: formData.category,
+          youtube_url: formData.youtubeUrl.trim(),
+          user_description: formData.userDescription.trim(),
+        }),
+      })
+      const result: ApiResponse = await response.json()
+      const project = result.project_data
+      if (!response.ok || !result.success || !project) {
+        throw new Error(result.error || "Project generation failed. Please try again.")
+      }
+      const days = parseProjectRoadmap(project.project_roadmap, project.phase_videos || {})
+      if (!days.length || days.some(day => !day.tasks.length)) {
+        throw new Error("The roadmap is missing project tasks. Please generate it again.")
+      }
+      setRoadmap({
+        title: project.project_title,
+        totalDuration: project.estimated_time,
+        experienceLevel: project.difficulty_level || level,
+        days,
+        materials: [],
+        tools: parseList(project.tools_and_materials),
+        projectOverview: project.project_overview,
+        prerequisites: parseList(project.prerequisites),
+        learningObjectives: parseList(project.learning_objectives),
+        commonPitfalls: project.common_pitfalls_and_troubleshooting,
+        successCriteria: project.success_criteria,
+        nextSteps: project.next_steps_and_extensions,
+        templatesHints: project.templates_hints,
+        domain: project.domain,
+        isMlProject: project.is_ml_project,
+        timeline: project.timeline,
+        githubTemplates: result.github_templates,
+        hardwareSuggestions: result.hardware_suggestions,
+        softwareTools: result.software_tools,
+        flowchart: result.flowchart,
+      })
+      toast.success("Your project roadmap is ready.")
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'An unexpected error occurred'
       setError(errorMessage)
@@ -442,7 +358,7 @@ export default function DIYGeneratorPage() {
   const parseProjectRoadmap = (roadmapText: string, phaseVideos: any) => {
     if (!roadmapText) return []
 
-    const phases = roadmapText.split('PHASE').filter(phase => phase.trim())
+    const phases = roadmapText.replace(/\*\*/g, '').split(/^\s*PHASE\s+(?=\d+)/gim).slice(1)
     return phases.map((phase, index) => {
       const lines = phase.split('\n').filter(line => line.trim())
       const title = lines[0]?.replace(/^\d+:\s*/, '').trim() || `Phase ${index + 1}`
@@ -456,7 +372,7 @@ export default function DIYGeneratorPage() {
         day: index + 1,
         title,
         duration,
-        tasks: lines.slice(1).filter(line => line.trim().startsWith('-')).map(line => line.replace('-', '').trim()),
+        tasks: lines.slice(1).map(line => line.trim().replace(/^(?:[-*?]|\d+[.)])\s*/, '')).filter(Boolean),
         materials: [],
         resources: [],
         milestone: index === 1 || index === phases.length - 1, // First and last phases are milestones
@@ -474,15 +390,7 @@ export default function DIYGeneratorPage() {
   }
 
   const extractDuration = (text: string) => {
-    const match = text.match(/\((\d+)\s*minutes?\)/)
-    if (match) {
-      const minutes = parseInt(match[1])
-      if (minutes >= 60) {
-        return `${Math.floor(minutes / 60)}-${Math.ceil(minutes / 60)} hours`
-      }
-      return `${minutes} minutes`
-    }
-    return "1-2 hours"
+    return text.match(/\(([^)]*\d[^)]*)\)/)?.[1] || "Self-paced"
   }
 
   const getExperienceLabel = (level: number) => {
@@ -496,7 +404,7 @@ export default function DIYGeneratorPage() {
 
   const testBackendConnection = async () => {
     try {
-      const response = await fetch(`${BACKEND_URL}/api/health`)
+      const response = await fetch(`${BACKEND_URL}/health`)
       if (response.ok) {
         toast.success("Successfully connected to the backend server.")
       } else {

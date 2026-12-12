@@ -25,7 +25,7 @@ def suggest_tools_endpoint():
         data = request.get_json()
         project_idea = data.get('project_idea')
         
-        if not project_idea:
+        if not project_idea or not project_idea.strip():
             return jsonify({"error": "Project idea is required"}), 400
             
         result = suggest_tools(project_idea)
@@ -33,7 +33,7 @@ def suggest_tools_endpoint():
         
     except Exception as e:
         logger.error(f"Error in suggest-tools endpoint: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        return jsonify(error="Research generation failed. Check your model access and retry."), 502
 
 @app.route('/api/generate-roadmap', methods=['POST'])
 def generate_roadmap_endpoint():
@@ -43,7 +43,7 @@ def generate_roadmap_endpoint():
         topic = data.get('topic')
         skill_level = data.get('skill_level', 'beginner')
         
-        if not topic:
+        if not topic or not topic.strip():
             return jsonify({"error": "Topic is required"}), 400
             
         roadmap = generate_roadmap(topic, skill_level)
@@ -51,7 +51,7 @@ def generate_roadmap_endpoint():
         
     except Exception as e:
         logger.error(f"Error in generate-roadmap endpoint: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        return jsonify(error="Research generation failed. Check your model access and retry."), 502
 
 @app.route('/health')
 def health_check():

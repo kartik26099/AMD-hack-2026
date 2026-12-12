@@ -1,0 +1,10 @@
+**
+!gateway.py
+!requirements-cloud.txt
+!ai advisor/*.py
+!ai course/course.py
+!ai library/app.py
+!ai research helper/*.py
+!Ai DIy/app.py
+!faculty/*.py
+!diy_project_evaluator/app/main.py

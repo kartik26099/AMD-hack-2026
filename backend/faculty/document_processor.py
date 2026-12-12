@@ -17,9 +17,7 @@ Base.metadata.create_all(engine)
 load_dotenv()
 
 # OpenRouter setup for summarization
-API_URL = os.getenv("LLM_API_URL", "https://openrouter.ai/api/v1/chat/completions")
-API_KEY = os.getenv("LLM_API_KEY")
-MODEL_NAME = os.getenv("MODEL_NAME", "meta-llama/llama-3.1-8b-instruct:free")
+from faculty_config import API_URL, API_KEY, MODEL_NAME
 
 HEADERS = {
     "Authorization": f"Bearer {API_KEY}",
@@ -30,22 +28,21 @@ HEADERS = {
 
 # Load embedding model (using sentence-transformers instead of OpenAI)
 model = SentenceTransformer('all-MiniLM-L6-v2')
-@lru_cache(maxsize=1000)
 def extract_text_from_file(file: BinaryIO, filename: str) -> str:
     """Extract text from uploaded files based on file type."""
-    if filename.endswith('.pdf'):
+    if filename.lower().endswith('.pdf'):
         pdf_reader = PyPDF2.PdfReader(file)
         text = ""
         for page in pdf_reader.pages:
-            text += page.extract_text() + "\n"
+            text += (page.extract_text() or "") + "\n"
         return text
-    elif filename.endswith('.docx'):
+    elif filename.lower().endswith('.docx'):
         doc = docx.Document(file)
         text = ""
         for para in doc.paragraphs:
             text += para.text + "\n"
         return text
-    elif filename.endswith('.txt'):
+    elif filename.lower().endswith('.txt'):
         return file.read().decode('utf-8')
     else:
         raise ValueError(f"Unsupported file format: {filename}")
@@ -113,14 +110,10 @@ def split_text_into_chunks(text: str, chunk_size: int = 1000, overlap: int = 150
     return chunks
 
 
+@lru_cache(maxsize=1000)
 def generate_embedding(text: str) -> List[float]:
     """Generate embedding vector for text using sentence-transformers with caching."""
-    try:
-        return model.encode(text).tolist()
-    except Exception as e:
-        print(f"Error generating embedding: {str(e)}")
-        # Return a zero vector as fallback
-        return [0.0] * 384  # Default dimension for 'all-MiniLM-L6-v2'
+    return model.encode(text, convert_to_tensor=True).tolist()
 
 def process_document(file: BinaryIO, filename: str, title: str) -> int:
     """Process document, extract text, generate summary, and store chunks without using Pinecone."""
@@ -133,6 +126,9 @@ def process_document(file: BinaryIO, filename: str, title: str) -> int:
         text = extract_text_from_file(file, filename)
         print(f"Extracted text length: {len(text)} characters")
         
+        if not text.strip():
+            raise ValueError("This document contains no readable text.")
+
         # Generate document summary
         print("Generating document summary...")
         summary = generate_document_summary(text, title)
@@ -258,7 +254,7 @@ def generate_document_summary(document_content: str, document_title: str) -> str
             "max_tokens": 1500
         }
         
-        response = requests.post(API_URL, headers=HEADERS, json=data)
+        response = requests.post(API_URL, headers=HEADERS, json=data, timeout=75)
         response.raise_for_status()
         result = response.json()
         
@@ -295,7 +291,7 @@ def extract_key_topics_from_summary(summary: str) -> List[str]:
             "response_format": {"type": "json_object"}
         }
         
-        response = requests.post(API_URL, headers=HEADERS, json=data)
+        response = requests.post(API_URL, headers=HEADERS, json=data, timeout=75)
         response.raise_for_status()
         result = response.json()
         

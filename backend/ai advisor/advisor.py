@@ -1,4 +1,4 @@
-from openrouter_client import openrouter_client
+from openrouter_client import complete_chat
 from config import MODEL_NAME
 from schemas import ChatMessage
 from typing import List, Optional, Dict
@@ -41,7 +41,7 @@ async def career_advisor_response(
                 logger.info(f"Retrieved document context for doc_id: {doc_id}, length: {len(document_context)}")
         
         # System message with enhanced instructions based on document presence
-        system_content = "You are a helpful, friendly, and expert career advisor. Ask questions, give personalized advice, and guide the user to reflect on their interests and strengths."
+        system_content = "You are a helpful, friendly, and expert learning and career advisor. Ask questions, give personalized advice, and guide the user to reflect on their interests and strengths."
         
         # Add document awareness to system message if document exists
         if document_metadata:
@@ -83,22 +83,22 @@ async def career_advisor_response(
         logger.info(f"Sending request to OpenRouter with {len(conversation)} messages")
         
         # Add repetition penalties to the model parameters
-        completion = openrouter_client.chat.completions.create(
+        completion = complete_chat(
             messages=conversation,
             model=MODEL_NAME,
             temperature=0.7,
             frequency_penalty=0.7,
             presence_penalty=0.6,
-            max_tokens=500
+            max_tokens=1800
         )
         
-        response = completion.choices[0].message.content.strip()
+        response = completion
         logger.info(f"Received response from OpenRouter: {response[:50]}...")
         return response
         
     except Exception as e:
         logger.error(f"Error getting response from OpenRouter API: {str(e)}")
-        return "I'm sorry, I'm having trouble connecting to my brain right now. Please try again later."
+        raise RuntimeError("The advisor could not get a response from OpenRouter.") from e
 
 async def generate_quiz_from_context(topic: str, history: List[ChatMessage]) -> dict:
     """
@@ -139,7 +139,7 @@ async def generate_quiz_from_context(topic: str, history: List[ChatMessage]) -> 
         }}
         """
 
-        chat_completion = openrouter_client.chat.completions.create(
+        chat_completion = complete_chat(
             messages=[
                 {"role": "system", "content": "You are a helpful assistant that creates quizzes based on conversations."},
                 {"role": "user", "content": prompt},
@@ -149,7 +149,7 @@ async def generate_quiz_from_context(topic: str, history: List[ChatMessage]) -> 
             response_format={"type": "json_object"},
         )
 
-        response_content = chat_completion.choices[0].message.content
+        response_content = chat_completion
         quiz_json = json.loads(response_content)
         return quiz_json
 

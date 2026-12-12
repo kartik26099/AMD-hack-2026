@@ -1,5 +1,7 @@
 "use client"
 
+import { serviceUrl } from "@/lib/service-url"
+
 import type React from "react"
 
 import { useState } from "react"
@@ -44,7 +46,7 @@ interface EvaluationReport {
   strengths: string[]
 }
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4006"
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || serviceUrl("evaluator", 8000)
 
 export default function DIYEvaluatorPage() {
   const [formData, setFormData] = useState({
@@ -52,6 +54,7 @@ export default function DIYEvaluatorPage() {
     projectSummary: "",
     uploadedFile: null as File | null,
   })
+  const [evaluationError, setEvaluationError] = useState("")
   const [evaluation, setEvaluation] = useState<EvaluationReport | null>(null)
   const [isEvaluating, setIsEvaluating] = useState(false)
   const { toast } = useToast()
@@ -74,6 +77,10 @@ export default function DIYEvaluatorPage() {
       return
     }
 
+    setEvaluationError("")
+    setEvaluation(null)
+    setEvaluationError("")
+    setEvaluation(null)
     setIsEvaluating(true)
 
     try {
@@ -103,7 +110,7 @@ export default function DIYEvaluatorPage() {
         description: "Your project has been successfully evaluated!",
       })
     } catch (error) {
-      console.error("Evaluation error:", error)
+      setEvaluationError(error instanceof Error ? error.message : "Project evaluation failed.")
       toast({
         title: "Evaluation Failed",
         description: error instanceof Error ? error.message : "An unexpected error occurred. Please try again.",
@@ -161,6 +168,7 @@ export default function DIYEvaluatorPage() {
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSubmit} className="space-y-6">
+                {evaluationError && <p role="alert" className="text-sm text-red-600">{evaluationError}</p>}
                 <div className="space-y-2">
                   <Label htmlFor="task-description">Task Description</Label>
                   <Textarea
@@ -195,11 +203,11 @@ export default function DIYEvaluatorPage() {
                   >
                     <Upload className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
                     <p className="text-sm text-muted-foreground mb-1">Drop your file here or click to browse</p>
-                    <p className="text-xs text-muted-foreground">Supports videos, images, and documents</p>
+                    <p className="text-xs text-muted-foreground">Videos, images, PDF, DOCX or TXT. Gemini analyzes your submission.</p>
                     <input
                       id="file-upload"
                       type="file"
-                      accept="video/*,image/*,.pdf,.doc,.docx,.txt"
+                      accept="video/*,image/*,.pdf,.docx,.txt"
                       onChange={handleFileUpload}
                       className="hidden"
                     />

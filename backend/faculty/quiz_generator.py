@@ -14,23 +14,15 @@ import google.generativeai as genai
 load_dotenv()
 
 # OpenRouter setup (same as DIY evaluator)
-API_URL = os.getenv("LLM_API_URL", "https://openrouter.ai/api/v1/chat/completions")
-API_KEY = os.getenv("LLM_API_KEY")
-MODEL_NAME = os.getenv("MODEL_NAME", "meta-llama/llama-3.1-8b-instruct:free")
+from faculty_config import API_URL, API_KEY, MODEL_NAME
 
 # Load Gemini API key
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-print(f"🔑 Gemini API Key Status: {'✅ Configured' if GEMINI_API_KEY else '❌ Not found'}")
-if GEMINI_API_KEY:
-    print(f"🔑 Gemini API Key (first 10 chars): {GEMINI_API_KEY[:10]}...")
-else:
-    print("⚠️ No Gemini API key found - using fallback configuration")
-
 if GEMINI_API_KEY:
     try:
         print(f"🤖 Attempting to configure Gemini AI...")
-        genai.configure(api_key=GEMINI_API_KEY)
-        gemini_model = genai.GenerativeModel("gemini-1.5-flash")
+        genai.configure(api_key=GEMINI_API_KEY, transport="rest")
+        gemini_model = genai.GenerativeModel(os.getenv("FACULTY_GEMINI_MODEL") or "gemini-flash-lite-latest")
         print("✅ Gemini model for topic extraction initialized successfully.")
     except Exception as e:
         print(f"❌ Error configuring Gemini API: {str(e)}")
@@ -114,7 +106,7 @@ def extract_topics_from_text(text: str) -> List[str]:
     user_prompt = f"""Analyze this text and identify 3-5 main educational topics:\n\n{text[:3000]}\n\nReturn only a JSON array of strings representing the main topics. Example: [\"Topic 1\", \"Topic 2\", \"Topic 3\"]"""
 
     # Try OpenRouter first
-    max_retries = 5
+    max_retries = 2
     base_delay = 3
     for attempt in range(max_retries):
         try:
@@ -128,7 +120,7 @@ def extract_topics_from_text(text: str) -> List[str]:
                 "max_tokens":800,
                 "response_format": {"type": "json_object"}
             }
-            response = requests.post(API_URL, headers=HEADERS, json=data)
+            response = requests.post(API_URL, headers=HEADERS, json=data, timeout=75)
             if response.status_code == 429:
                 if attempt < max_retries - 1:
                     delay = base_delay * (2 ** attempt)
@@ -152,7 +144,8 @@ def extract_topics_from_text(text: str) -> List[str]:
             print(f"[extract_topics_from_text] Attempt {attempt+1}: {str(e)}")
             if attempt == max_retries - 1:
                 print("[extract_topics_from_text] All retries failed. Falling back to Gemini.")
-            time.sleep(base_delay * (2 ** attempt))
+            if attempt + 1 < max_retries:
+                time.sleep(base_delay * (2 ** attempt))
 
     # Fallback to Gemini if OpenRouter fails
     if gemini_model:
@@ -218,7 +211,7 @@ def generate_questions(topic: str, context: str, n: int) -> List[QuizQuestion]:
     # Fallback to OpenRouter if Gemini fails
     system_prompt = """You are an expert quiz generator. \nYou create clear, concise multiple-choice questions with exactly 4 options per question.\nAlways ensure:\n1. Questions are directly answerable from the provided context\n2. One and only one option is correct\n3. All options are plausible but distinct\n4. The correct_index is 0-based (0, 1, 2, or 3)\n5. Output is valid RFC8259 compliant JSON with no additional text\n6. Each question has a relevant topic field\n"""
     user_prompt = f"""Generate {n} medium-difficulty multiple-choice questions about '{topic}' based on this content:\n\n    {context}\n\n    Format your response as a JSON array of objects with these exact keys:\n    - question: The question text\n    - options: Array of 4 possible answers\n    - correct_index: Integer index (0-3) of the correct answer\n    - topic: \"{topic}\"\n    """
-    max_retries = 5
+    max_retries = 2
     base_delay = 3
     for attempt in range(max_retries):
         try:
@@ -232,7 +225,7 @@ def generate_questions(topic: str, context: str, n: int) -> List[QuizQuestion]:
                 "max_tokens": 1000,
                 "response_format": {"type": "json_object"}
             }
-            response = requests.post(API_URL, headers=HEADERS, json=data)
+            response = requests.post(API_URL, headers=HEADERS, json=data, timeout=75)
             if response.status_code == 429:
                 if attempt < max_retries - 1:
                     delay = base_delay * (2 ** attempt)
@@ -273,14 +266,9 @@ def generate_questions(topic: str, context: str, n: int) -> List[QuizQuestion]:
             print(f"[generate_questions] Attempt {attempt+1}: {str(e)}")
             if attempt == max_retries - 1:
                 print("[generate_questions] All retries failed. Returning fallback question.")
-            time.sleep(base_delay * (2 ** attempt))
-    # If all attempts failed, return a fallback question
-    return [QuizQuestion(
-        question=f"What is the main concept of {topic}?",
-        options=["Concept A", "Concept B", "Concept C", "Concept D"],
-        correct_index=0,
-        topic=topic
-    )]
+            if attempt + 1 < max_retries:
+                time.sleep(base_delay * (2 ** attempt))
+    return []
 
 def generate_detailed_explanation(question: str, correct_answer: str, user_answer: str, is_correct: bool, topic: str, doc_id: int = None) -> str:
     """Generate detailed explanation for quiz questions using OpenRouter."""
@@ -341,7 +329,7 @@ Please provide a well-structured explanation following the format specified in t
                 "max_tokens": 500
             }
             
-            response = requests.post(API_URL, headers=HEADERS, json=data)
+            response = requests.post(API_URL, headers=HEADERS, json=data, timeout=75)
             
             # Handle rate limiting
             if response.status_code == 429:
@@ -373,7 +361,8 @@ Please provide a well-structured explanation following the format specified in t
             print(f"Error generating explanation (attempt {attempt + 1}): {str(e)}")
             if attempt == max_retries - 1:
                 return generate_fallback_explanation(question, correct_answer, user_answer, is_correct, topic)
-            time.sleep(base_delay * (2 ** attempt))
+            if attempt + 1 < max_retries:
+                time.sleep(base_delay * (2 ** attempt))
 
 def clean_explanation_formatting(text: str) -> str:
     """Clean up explanation formatting to remove extra markdown and ensure clean output."""
@@ -488,7 +477,9 @@ def generate_quiz_for_document(doc_id: int, max_questions_per_topic: int = 2) ->
         
         # Extract topics from the document content
         print(f"Extracting topics from document content (first 100 chars): {doc.content[:100]}")
-        topics = extract_topics_from_text(doc.content)
+        topics = json.loads(doc.topics or "[]")
+        if not isinstance(topics, list) or not topics or topics == ["General Knowledge"]:
+            topics = [doc.title]
         print(f"Extracted topics: {topics}")
         
         chunks = db.query(DocumentChunk).filter(DocumentChunk.document_id == doc_id).all()
@@ -497,12 +488,12 @@ def generate_quiz_for_document(doc_id: int, max_questions_per_topic: int = 2) ->
         chunk_contents = [chunk.content for chunk in chunks]
         quiz = []
         
+        chunk_embeddings = [generate_embedding(chunk) for chunk in chunk_contents]
         for topic in topics:
             print(f"Processing topic: {topic}")
             topic_embedding = generate_embedding(topic)
             
             # Find relevant chunks for this topic
-            chunk_embeddings = [generate_embedding(chunk) for chunk in chunk_contents]
             similarities = []
             
             for i, chunk_emb in enumerate(chunk_embeddings):

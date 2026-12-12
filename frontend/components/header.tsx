@@ -31,7 +31,6 @@ export function Header() {
   const diyTools = [
     { name: "DIY Generator", href: "/diy-generator", description: "Generate step-by-step project plans" },
     { name: "DIY Evaluator", href: "/diy-evaluator", description: "Get detailed project feedback" },
-    { name: "DIY Scheduler", href: "/scheduler", description: "Plan and schedule your tasks" },
   ]
 
   const navigationItems = [

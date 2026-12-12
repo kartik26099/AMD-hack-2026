@@ -321,7 +321,7 @@ def chat():
         # we need to run the async function in a synchronous context
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
-        response = loop.run_until_complete(chat_with_documents(user_message, conversation_history))
+        response = loop.run_until_complete(chat_with_documents(user_message, conversation_history, doc_id=data.get("doc_id")))
         loop.close()
         
         # Convert ChatResponse to dict for JSON serialization

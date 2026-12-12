@@ -14,9 +14,7 @@ import requests
 load_dotenv()
 
 # OpenRouter setup (same as other services)
-API_URL = os.getenv("LLM_API_URL", "https://openrouter.ai/api/v1/chat/completions")
-API_KEY = os.getenv("LLM_API_KEY")
-MODEL_NAME = os.getenv("MODEL_NAME", "meta-llama/llama-3.1-8b-instruct:free")
+from faculty_config import API_URL, API_KEY, MODEL_NAME
 
 HEADERS = {
     "Authorization": f"Bearer {API_KEY}",
@@ -49,7 +47,7 @@ def analyze_sentiment(text: str) -> float:
     # Return a score between -1 and 1
     return (positive_score - negative_score) / (positive_score + negative_score + 1)
 
-def get_relevant_chunks(query: str, limit: int = 10, final_limit: int = 5, similarity_threshold: float = 0.6) -> List[Dict[str, str]]:
+def get_relevant_chunks(query: str, limit: int = 10, final_limit: int = 5, similarity_threshold: float = 0.6, doc_id: int = None) -> List[Dict[str, str]]:
     """Get relevant document chunks with reranking for improved relevance."""
     # Generate embedding for the query
     query_embedding = generate_embedding(query)
@@ -57,7 +55,8 @@ def get_relevant_chunks(query: str, limit: int = 10, final_limit: int = 5, simil
     db = SessionLocal()
     try:
         # Get all documents and chunks
-        documents = db.query(Document).all()
+        docs = db.query(Document)
+        documents = docs.filter(Document.id == doc_id).all() if doc_id is not None else docs.all()
         all_chunks = []
         
         for doc in documents:
@@ -92,7 +91,7 @@ def get_relevant_chunks(query: str, limit: int = 10, final_limit: int = 5, simil
             pairs = [(query, chunk["content"]) for chunk in initial_results]
             
             # Get reranking scores
-            scores = reranker.predict(pairs)
+            scores = reranker.predict(pairs, convert_to_numpy=False, convert_to_tensor=True)
             
             # Add scores to results
             for i, score in enumerate(scores):
@@ -130,7 +129,7 @@ async def process_chunk_async(chunk: Dict, query: str, system_message: str) -> D
         "max_tokens": 500
     }
     
-    response = requests.post(API_URL, headers=HEADERS, json=data)
+    response = requests.post(API_URL, headers=HEADERS, json=data, timeout=75)
     response.raise_for_status()
     result = response.json()
     
@@ -175,7 +174,7 @@ async def hierarchical_summarization(query: str, chunks: List[Dict], system_mess
         "max_tokens": 800
     }
     
-    response = requests.post(API_URL, headers=HEADERS, json=data)
+    response = requests.post(API_URL, headers=HEADERS, json=data, timeout=75)
     response.raise_for_status()
     result = response.json()
     
@@ -219,7 +218,7 @@ def generate_improved_query(original_query: str, conversation_history: List[Chat
             "max_tokens": 200
         }
         
-        response = requests.post(API_URL, headers=HEADERS, json=data)
+        response = requests.post(API_URL, headers=HEADERS, json=data, timeout=75)
         response.raise_for_status()
         result = response.json()
         
@@ -262,11 +261,26 @@ def add_human_touch(response: str) -> str:
     
     return response
 
-async def chat_with_documents(message: str, conversation_history: List[ChatMessage] = None) -> ChatResponse:
+async def chat_with_documents(message: str, conversation_history: List[ChatMessage] = None, doc_id: int = None) -> ChatResponse:
     """Chat with documents using RAG approach with document summaries."""
     if conversation_history is None:
         conversation_history = []
     
+    if doc_id is not None:
+        chunks = get_relevant_chunks(message, doc_id=doc_id, similarity_threshold=-1)
+        if not chunks:
+            return ChatResponse(response="This document has no readable passages.", sources=[])
+        context = "\n\n".join(chunk["content"] for chunk in chunks)
+        messages = [{"role": "system", "content": "Answer questions using the following document excerpts. If the answer is missing, say so.\n\n" + context}]
+        messages.extend({"role": m.role, "content": m.content} for m in conversation_history[-6:] if m.role in ("assistant", "user"))
+        messages.append({"role": "user", "content": message})
+        result = requests.post(API_URL, headers=HEADERS, json={"model": MODEL_NAME, "messages": messages}, timeout=75)
+        result.raise_for_status()
+        answer = result.json()["choices"][0]["message"]["content"]
+        if not answer:
+            raise ValueError("The faculty model returned an empty answer.")
+        return ChatResponse(response=answer, sources=[{"document_title": chunks[0]["document_title"], "document_id": str(doc_id)}])
+
     # Analyze sentiment to adapt response tone
     sentiment = analyze_sentiment(message)
     
@@ -376,7 +390,7 @@ Remember: You can only answer questions about the content in the uploaded docume
             "max_tokens": 1024
         }
         
-        response = requests.post(API_URL, headers=HEADERS, json=data)
+        response = requests.post(API_URL, headers=HEADERS, json=data, timeout=75)
         response.raise_for_status()
         result = response.json()
         

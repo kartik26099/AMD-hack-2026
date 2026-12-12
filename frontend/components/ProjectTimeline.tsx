@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Calendar, Clock, CheckCircle, Play, Target, Zap, Code, Cpu, Sparkles, Package, Users, Brain, Eye, AlertCircle } from "lucide-react"
 
 // Map of icon name to actual component
-const iconMap: Record<string, JSX.Element> = {
+const iconMap: Record<string, React.JSX.Element> = {
   Calendar: <Calendar className="h-4 w-4" />,
   Clock: <Clock className="h-4 w-4" />,
   CheckCircle: <CheckCircle className="h-4 w-4" />,

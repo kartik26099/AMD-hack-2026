@@ -77,7 +77,7 @@ export default function NewPostPage() {
             // Upsert tag
             const { data: tag, error: tagError } = await supabase
               .from('tags')
-              .upsert([{ name: tagName }], { onConflict: ['name'] })
+              .upsert([{ name: tagName }], { onConflict: 'name' })
               .select()
               .single();
             

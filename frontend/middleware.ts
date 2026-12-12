@@ -1,10 +1,10 @@
 // middleware.ts
-import { clerkMiddleware, redirectToSignIn } from "@clerk/nextjs/server";
+import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
-export default clerkMiddleware((auth, req) => {
+export default clerkMiddleware(async (auth, req) => {
   // Handle sign-in redirects
-  if (auth.userId && req.nextUrl.pathname === "/") {
+  if (req.nextUrl.pathname === "/" && (await auth()).userId) {
     // Redirect to profile page after successful sign-in
     return NextResponse.redirect(new URL("/profile", req.url));
   }
@@ -17,4 +17,4 @@ export const config = {
     // Always run for API routes
     "/(api|trpc)(.*)",
   ],
-}; 
+};

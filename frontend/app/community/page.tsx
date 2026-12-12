@@ -231,7 +231,7 @@ export default function CommunityPage() {
             
             {/* Tag Filter */}
             <div className="mb-6">
-              <TagFilter selectedTag={selectedTag} onSelect={handleTagSelect} />
+              <TagFilter selectedTag={selectedTag ?? undefined} onSelect={handleTagSelect} />
             </div>
             
             {/* Feed */}
@@ -413,12 +413,12 @@ export default function CommunityPage() {
 
         {/* Modals */}
         <ReportModal
-          isOpen={reportModalOpen}
+          open={reportModalOpen}
           onClose={() => setReportModalOpen(false)}
           onSubmit={handleReportSubmit}
         />
         <CommunityGuidelines
-          isOpen={guidelinesOpen}
+          open={guidelinesOpen}
           onClose={() => setGuidelinesOpen(false)}
         />
       </div>

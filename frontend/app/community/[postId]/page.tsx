@@ -54,7 +54,7 @@ export default function PostDetailPage() {
       });
       
       if (error) throw error;
-      const postData = data?.find(p => p.id === postId);
+      const postData = data?.find((p: Post) => p.id === postId);
       if (!postData) {
         router.push('/community');
         return;
@@ -90,8 +90,8 @@ export default function PostDetailPage() {
         content: c.content,
         created_at: c.created_at,
         is_anonymous: c.is_anonymous,
-        user_username: c.users?.username,
-        user_avatar_url: c.users?.avatar_url,
+        user_username: (Array.isArray(c.users) ? c.users[0] : c.users)?.username,
+        user_avatar_url: (Array.isArray(c.users) ? c.users[0] : c.users)?.avatar_url,
       })) || []);
     } catch (error) {
       console.error('Error fetching comments:', error);

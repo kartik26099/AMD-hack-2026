@@ -1,5 +1,7 @@
 "use client"
 
+import { serviceUrl } from "@/lib/service-url"
+
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -37,7 +39,7 @@ import {
 import { Separator } from "@/components/ui/separator"
 
 // --- Constants ---
-const API_BASE_URL = "http://localhost:4003"
+const API_BASE_URL = process.env.NEXT_PUBLIC_RESEARCH_API_URL || serviceUrl("research", 5005)
 
 // --- Type Definitions ---
 interface Tool {
@@ -247,6 +249,7 @@ const ToolDisplay = ({ suggestion }: { suggestion: ToolSuggestion }) => {
 // --- Main Component ---
 export default function ResearchHelperPage() {
   // --- State Management ---
+  const [requestError, setRequestError] = useState("")
   const [projectIdea, setProjectIdea] = useState("")
   const [toolSuggestion, setToolSuggestion] = useState<ToolSuggestion | null>(null)
   const [isFindingTools, setIsFindingTools] = useState(false)
@@ -269,6 +272,7 @@ export default function ResearchHelperPage() {
       return
     }
 
+    setRequestError("")
     setIsFindingTools(true)
     setToolSuggestion(null)
     toast({
@@ -300,6 +304,7 @@ export default function ResearchHelperPage() {
       }
 
     } catch (error) {
+      setRequestError(error instanceof Error ? error.message : "Research request failed.")
       console.error("Tool suggestion error:", error)
       toast({
         title: "Error",
@@ -321,6 +326,7 @@ export default function ResearchHelperPage() {
       return
     }
 
+    setRequestError("")
     setIsGeneratingRoadmap(true)
     setRoadmap(null)
     toast({
@@ -347,6 +353,7 @@ export default function ResearchHelperPage() {
         description: "Your research roadmap has been generated.",
       })
     } catch (error) {
+      setRequestError(error instanceof Error ? error.message : "Research request failed.")
       console.error("Roadmap generation error:", error)
       setRoadmap(null)
       toast({
@@ -369,6 +376,7 @@ export default function ResearchHelperPage() {
         </p>
       </div>
 
+      {requestError && <p role="alert" className="mb-4 text-red-600">{requestError}</p>}
       <Tabs defaultValue="tool-finder" className="w-full">
         <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="tool-finder">Tool Finder</TabsTrigger>

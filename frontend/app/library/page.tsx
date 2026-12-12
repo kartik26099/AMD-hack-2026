@@ -1,6 +1,8 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { serviceUrl } from "@/lib/service-url"
+
+import { useState, useEffect, useCallback, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -30,7 +32,7 @@ import {
 } from "@/components/ui/dialog"
 
 // --- Constants ---
-const API_BASE_URL = "http://localhost:4004" 
+const API_BASE_URL = process.env.NEXT_PUBLIC_LIBRARY_API_URL || serviceUrl("library", 4001) 
 
 // --- Type Definitions ---
 interface ScholarResource {
@@ -73,6 +75,9 @@ export default function LibraryPage() {
   
   const [searchQuery, setSearchQuery] = useState("Artificial Intelligence")
   const [submittedQuery, setSubmittedQuery] = useState("Artificial Intelligence")
+  const pending = useRef<AbortController | null>(null)
+  const [notice, setNotice] = useState("")
+  const [paperSource, setPaperSource] = useState("")
   const [isLoading, setIsLoading] = useState(false)
   
   const [scholarResults, setScholarResults] = useState<ScholarResource[]>([])
@@ -103,17 +108,18 @@ export default function LibraryPage() {
   const handleSearch = useCallback(async (query: string) => {
     if (!query.trim()) return
     
+    pending.current?.abort()
+    const controller = new AbortController()
+    pending.current = controller
+    setNotice("")
+    setPaperSource("")
     setIsLoading(true)
     setSubmittedQuery(query)
     
     try {
       const response = await fetch(`${API_BASE_URL}/search?query=${encodeURIComponent(query)}`, {
         method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        // Add timeout to prevent hanging requests
-        signal: AbortSignal.timeout(10000) // 10 second timeout
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(35000)])
       })
       
       if (!response.ok) {
@@ -127,25 +133,29 @@ export default function LibraryPage() {
         throw new Error('Invalid response format')
       }
       
-      // Ensure we have arrays for both scholar and youtube results
+      if (controller.signal.aborted) return
+      setServerStatus("online")
+      setPaperSource(data.api_status?.scholar || "")
+      setNotice(data.errors?.join(" ") || "")
       setScholarResults(Array.isArray(data.scholar) ? data.scholar : [])
       setYoutubeResults(Array.isArray(data.youtube) ? data.youtube : [])
       
     } catch (error) {
-      console.error("Failed to fetch search results:", error)
+      if (controller.signal.aborted) return
       
       let errorMessage = "Could not fetch results. Please ensure the backend is running."
       
       if (error instanceof Error) {
-        if (error.name === 'AbortError') {
+        if (error.name === 'AbortError' || error.name === 'TimeoutError') {
           errorMessage = "Request timed out. Please try again."
         } else if (error.message.includes('Failed to fetch')) {
-          errorMessage = "Cannot connect to the server. Please check if the backend is running on port 4004."
+          errorMessage = "Cannot connect to the server. Please check if the backend is running."
         } else if (error.message.includes('HTTP error')) {
           errorMessage = `Server error: ${error.message}`
         }
       }
       
+      setNotice(errorMessage)
       toast({
         title: "Search Failed",
         description: errorMessage,
@@ -156,7 +166,7 @@ export default function LibraryPage() {
       setScholarResults([])
       setYoutubeResults([])
     } finally {
-      setIsLoading(false)
+      if (!controller.signal.aborted) setIsLoading(false)
     }
   }, [toast])
   
@@ -166,11 +176,7 @@ export default function LibraryPage() {
       handleSearch(submittedQuery);
     }
     
-    // Cleanup function to prevent memory leaks
-    return () => {
-      // Cancel any ongoing requests if component unmounts
-      // The AbortSignal.timeout will handle this automatically
-    };
+    return () => pending.current?.abort()
   }, []); // Only run on mount
 
   // --- Data Transformation ---
@@ -212,7 +218,7 @@ export default function LibraryPage() {
           {serverStatus === 'offline' && (
             <div className="mt-4 p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
               <p className="text-sm text-yellow-800 dark:text-yellow-200">
-                ⚠️ Backend server is offline. Please ensure the AI Library backend is running on port 4004.
+                ⚠️ Backend server is offline. Please ensure the AI Library backend is running.
               </p>
             </div>
           )}
@@ -261,6 +267,13 @@ export default function LibraryPage() {
           </form>
         </div>
         
+        {notice && <p role="status" className="mb-4 text-sm text-muted-foreground">{notice}</p>}
+        {!isLoading && !youtubeResults.length && submittedQuery && (
+          <a className="mb-4 inline-block text-sm underline" target="_blank" rel="noopener noreferrer"
+            href={`https://www.youtube.com/results?search_query=${encodeURIComponent(submittedQuery)}`}>
+            Search YouTube for {submittedQuery}
+          </a>
+        )}
         {/* Results */}
         {isLoading ? (
           <div className="flex justify-center items-center h-64">
@@ -301,7 +314,7 @@ export default function LibraryPage() {
                   <div className="flex justify-between items-start gap-2">
                     <Badge variant="outline" className="mb-2 flex-shrink-0">
                       {resource.type === 'video' ? <Video className="w-3 h-3 mr-1" /> : <FileText className="w-3 h-3 mr-1" />}
-                      {resource.type}
+                      {resource.type === "article" ? paperSource || "Article" : "YouTube"}
                     </Badge>
                     <Button 
                       variant="ghost" 

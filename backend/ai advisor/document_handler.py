@@ -1,5 +1,5 @@
 from document_cache import document_cache
-from openrouter_client import openrouter_client
+from openrouter_client import complete_chat
 from config import MODEL_NAME
 import logging
 import os
@@ -107,9 +107,11 @@ async def analyze_document_with_ai(doc_id: str, doc_type: str) -> str:
         # Customize prompt based on document type
         if doc_type.lower() == "resume":
             prompt = (
-                "You are a career advisor. Analyze the following resume and provide: "
-                "1. Strengths, 2. Weaknesses, 3. Suggestions for improvement, and "
-                "4. 3 suitable career paths. Resume:\n\n"
+                "Give a concise resume review in around 200 words. Use four Markdown level-two headings: "
+                "Strengths, Gaps in the resume, Suggested improvements, and Suitable career paths. "
+                "Under each heading write up to three short bullets. Cite a specific resume detail "
+                "for each strength and career fit. Distinguish missing evidence from missing skills. "
+                "Give concrete edits under Suggested improvements. Omit tables and HTML. Resume:\n\n"
                 f"{content}\n\n"
                 "Your analysis:"
             )
@@ -148,20 +150,20 @@ async def analyze_document_with_ai(doc_id: str, doc_type: str) -> str:
         ]
 
         logger.info(f"Sending {doc_type} document for analysis")
-        completion = openrouter_client.chat.completions.create(
+        completion = complete_chat(
             messages=messages,
             model=MODEL_NAME,
             temperature=0.5,
             frequency_penalty=0.5,
             presence_penalty=0.5,
-            max_tokens=1000
+            max_tokens=3200
         )
 
-        return completion.choices[0].message.content.strip()
+        return completion
         
     except Exception as e:
         logger.error(f"Error in analyze_document_with_ai: {str(e)}")
-        return "Sorry, I encountered an error analyzing the document. Please try again."
+        raise RuntimeError("Document analysis is unavailable. Please try again.") from e
 
 async def process_document(file_path: str, file_name: str) -> Dict[str, Any]:
     """

@@ -9,14 +9,6 @@ import { useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { useVoiceCommands } from "@/hooks/use-voice-commands"
 
-// TypeScript declarations for Web Speech API
-declare global {
-  interface Window {
-    webkitSpeechRecognition: any
-    SpeechRecognition: any
-  }
-}
-
 interface VoiceCommand {
   command: string
   action: () => void

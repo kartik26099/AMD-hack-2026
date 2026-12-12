@@ -4,7 +4,8 @@ from sqlalchemy.orm import sessionmaker, relationship
 from datetime import datetime
 
 # Create engine
-DATABASE_URL = "sqlite:///./learning_platform.db"  # Adjust this URL as needed
+import os
+DATABASE_URL = os.getenv("FACULTY_DATABASE_URL", "sqlite:///./learning_platform.db")  # Adjust this URL as needed
 engine = create_engine(DATABASE_URL)
 
 # Create declarative base

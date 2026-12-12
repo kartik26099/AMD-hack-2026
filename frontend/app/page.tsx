@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { BookOpen, Bot, GraduationCap, Search, Wrench, Calendar, FileText, BarChart3, Sparkles, Zap, Brain, ArrowRight, Star, Users, Target, Rocket, Shield, Globe, Cpu } from "lucide-react"
+import { BookOpen, Bot, GraduationCap, Search, Wrench, FileText, BarChart3, Sparkles, Zap, Brain, ArrowRight, Star, Users, Target, Rocket, Shield, Globe, Cpu } from "lucide-react"
 import { SignedIn, SignedOut, SignInButton, SignUpButton } from "@clerk/nextjs"
 import { useState } from "react"
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel"
@@ -83,16 +83,6 @@ export default function HomePage() {
       borderColor: "border-red-200 dark:border-red-800",
       category: "Evaluation",
     },
-    {
-      title: "DIY Scheduler",
-      description: "Plan and schedule your learning tasks with intelligent time management",
-      icon: Calendar,
-      href: "/scheduler",
-      color: "from-indigo-500 to-purple-600",
-      bgColor: "bg-indigo-50 dark:bg-indigo-950/20",
-      borderColor: "border-indigo-200 dark:border-indigo-800",
-      category: "Planning",
-    },
   ]
 
   const filteredFeatures = features.filter(feature => 
@@ -101,7 +91,7 @@ export default function HomePage() {
 
   const stats = [
     { label: "Active Learners", value: "10K+", icon: Users, color: "text-blue-600" },
-    { label: "AI-Powered Tools", value: "8", icon: Cpu, color: "text-purple-600" },
+    { label: "AI-Powered Tools", value: String(features.length), icon: Cpu, color: "text-purple-600" },
     { label: "Success Rate", value: "95%", icon: Target, color: "text-green-600" },
     { label: "Countries", value: "50+", icon: Globe, color: "text-orange-600" },
   ]
@@ -127,7 +117,7 @@ export default function HomePage() {
     },
   ]
 
-  const categories = ["All", "Learning", "Guidance", "Education", "Research", "Resources", "Projects", "Evaluation", "Planning"]
+  const categories = ["All", "Learning", "Guidance", "Education", "Research", "Resources", "Projects", "Evaluation"]
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-purple-50/30 dark:from-slate-950 dark:via-slate-900 dark:to-slate-800">

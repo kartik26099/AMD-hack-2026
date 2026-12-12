@@ -1,7 +1,9 @@
 "use client"
 
+import { serviceUrl } from "@/lib/service-url"
+
 import type React from "react"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import {
@@ -144,8 +146,7 @@ const initialCourses: Course[] = [
 ]
 
 // API endpoint for the course generation backend
-const API_URL = "http://localhost:4007/generatecourse"
-const MULTIPLE_COURSES_API_URL = "http://localhost:4007/generatemultiplecourses"
+const COURSE_API = process.env.NEXT_PUBLIC_COURSE_API_URL || serviceUrl("course", 5002)
 
 export default function CourseGeneratorPage() {
   const router = useRouter()
@@ -153,6 +154,7 @@ export default function CourseGeneratorPage() {
 
   const [courses, setCourses] = useState<Course[]>(initialCourses)
   const [isGenerating, setIsGenerating] = useState(false)
+  const pendingRequest = useRef<AbortController | null>(null)
   const [isGenerateDialogOpen, setIsGenerateDialogOpen] = useState(false)
   const [generationProgress, setGenerationProgress] = useState({
     current: 0,
@@ -227,6 +229,8 @@ export default function CourseGeneratorPage() {
       return
     }
 
+    const controller = new AbortController()
+    pendingRequest.current = controller
     setIsGenerating(true)
     setGenerationProgress({
       current: 0,
@@ -236,162 +240,32 @@ export default function CourseGeneratorPage() {
     console.log("Starting course generation...")
 
     try {
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      const endpoint = generateMultiple ? "generatemultiplecourses" : "generatecourse"
+      const response = await fetch(`${COURSE_API}/${endpoint}`, {
+        method: "POST",
+        signal: controller.signal,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || "Course generation failed.")
 
-      setGenerationProgress({
-        current: 1,
-        total: 3,
-        message: "Processing course data and adding resources..."
-      });
-
-      await new Promise(resolve => setTimeout(resolve, 1000));
-
-      setGenerationProgress({
-        current: 2,
-        total: 3,
-        message: "Finalizing course structure..."
-      });
-
-      await new Promise(resolve => setTimeout(resolve, 1000));
-
-      let generatedCourses: Course[] = [];
-
-      if (generateMultiple) {
-        // Hardcode multiple courses based on the user's input topic
-        generatedCourses = [
-          {
-            id: `gen-${Date.now()}-0`,
-            title: `${formData.title || "Custom Course"}: The Fundamentals`,
-            description: `A beginner-friendly introduction to ${formData.title || "the selected topic"}. ${formData.goal}`,
-            level: "Beginner",
-            duration: "4 weeks",
-            modules: [
-              {
-                title: "Introduction and Core Concepts",
-                description: "Understand the basic terminology, history, and core concepts to build a strong foundation.",
-                subsections: [
-                  { title: "What is it?", content: "An overview of the field and why it matters.", duration: "30 min" },
-                  { title: "Key Terminology", content: "A glossary of important terms you will encounter.", duration: "45 min" },
-                  { title: "First Steps", content: "Setting up your environment and getting started.", duration: "1 hr" }
-                ],
-                recommended_videos: [
-                  { title: "Introduction for Beginners", link: "#", channel: "Tech Basics", duration: "15:00" }
-                ]
-              },
-              {
-                title: "Practical Applications",
-                description: "Start applying what you've learned in practical scenarios.",
-                subsections: [
-                  { title: "Basic Usage", content: "How to use the tools and techniques in simple projects.", duration: "1 hr 30 min" },
-                  { title: "Common Patterns", content: "Identifying and using common patterns and workflows.", duration: "2 hr" }
-                ],
-                recommended_videos: []
-              }
-            ],
-            learning_objectives: [
-              "Understand the core concepts of the topic.",
-              "Confidently use basic terminology.",
-              "Apply fundamental techniques to simple problems."
-            ]
-          },
-          {
-            id: `gen-${Date.now()}-1`,
-            title: `Advanced ${formData.title || "Techniques"}`,
-            description: `Take your skills to the next level with advanced strategies and tools. ${formData.goal}`,
-            level: "Intermediate",
-            duration: "6 weeks",
-            modules: [
-              {
-                title: "Deep Dive into Architecture",
-                description: "Understand the underlying architecture and how things work under the hood.",
-                subsections: [
-                  { title: "System Anatomy", content: "Breaking down complex systems into manageable parts.", duration: "2 hr" },
-                  { title: "Performance Optimization", content: "Techniques for making your solutions run faster and more efficiently.", duration: "1 hr 45 min" }
-                ],
-                recommended_videos: [
-                  { title: "Advanced Architecture Patterns", link: "#", channel: "Tech Deep Dive", duration: "45:30" }
-                ]
-              },
-              {
-                title: "Real-world Project Implementation",
-                description: "Build a complete project from start to finish.",
-                subsections: [
-                  { title: "Project Planning", content: "How to scope, design, and plan a large project.", duration: "1 hr" },
-                  { title: "Execution and Testing", content: "Implementing the plan and ensuring quality.", duration: "3 hr" }
-                ],
-                recommended_videos: []
-              }
-            ],
-            learning_objectives: [
-              "Master advanced architectural concepts.",
-              "Optimize performance and efficiency.",
-              "Complete a full, realistic project independently."
-            ]
-          },
-          {
-            id: `gen-${Date.now()}-2`,
-            title: `${formData.title || "Topic"} for Business Professionals`,
-            description: `Learn how to apply this topic to drive business value and strategic decision making.`,
-            level: "Advanced",
-            duration: "5 weeks",
-            modules: [
-              {
-                title: "Strategic Implementation",
-                description: "How to integrate these concepts into a broader business strategy.",
-                subsections: [
-                  { title: "ROI and Metrics", content: "Measuring the success and impact of implementation.", duration: "1 hr 30 min" },
-                  { title: "Change Management", content: "Leading organizational change to adopt new methods.", duration: "2 hr" }
-                ],
-                recommended_videos: []
-              }
-            ],
-            learning_objectives: [
-              "Demonstrate business value and calculate ROI.",
-              "Lead technical transitions effectively within a team.",
-              "Align technical projects with business goals."
-            ]
-          }
-        ];
-      } else {
-        // Hardcode a single course
-        generatedCourses = [
-          {
-            id: `gen-${Date.now()}-single`,
-            title: `${formData.title || "Machine Learning"} Mastery`,
-            description: formData.goal || "Master the concepts to become a proficient practitioner.",
-            level: "Intermediate",
-            duration: "8 weeks",
-            modules: [
-              {
-                title: "Foundations and Setup",
-                description: "Get everything ready and review core concepts.",
-                subsections: [
-                  { title: "Environment Configuration", content: "Set up the necessary tools and libraries.", duration: "1 hr" },
-                  { title: "Core Principles", content: "Review the theoretical foundations.", duration: "2 hr 30 min" }
-                ],
-                recommended_videos: [
-                  { title: "Setup Guide", link: "#", channel: "Dev Tutorials", duration: "25:00" }
-                ]
-              },
-              {
-                title: "Advanced Application",
-                description: "Apply your knowledge to complex problems.",
-                subsections: [
-                  { title: "Complex Scenarios", content: "Handling edge cases and difficult problems.", duration: "3 hr" },
-                  { title: "Final Project", content: "Building a comprehensive capstone project.", duration: "5 hr" }
-                ],
-                recommended_videos: []
-              }
-            ],
-            learning_objectives: [
-              "Set up a professional development environment.",
-              "Understand theoretical underpinnings.",
-              "Build a complete, portfolio-ready capstone project."
-            ]
-          }
-        ];
-      }
+      const items = generateMultiple ? result.courses : [result]
+      if (!Array.isArray(items) || !items.length) throw new Error("No courses were returned.")
+      const generatedCourses: Course[] = items.map((item, index) => {
+        if (!item?.title || !Array.isArray(item.modules) || !item.modules.length) {
+          throw new Error("The course service returned an incomplete course.")
+        }
+        return {
+          id: `gen-${Date.now()}-${index}`,
+          title: item.title,
+          level: item.level || formData.level,
+          description: item.description || item.goal || formData.goal,
+          duration: item.duration || "Self-paced",
+          modules: item.modules,
+          learning_objectives: item.learning_objectives || [item.goal || formData.goal],
+        }
+      })
 
       setGenerationProgress({
         current: generateMultiple ? 3 : 1,
@@ -418,13 +292,15 @@ export default function CourseGeneratorPage() {
       });
 
     } catch (error) {
+      if (controller.signal.aborted) return
       console.error("Error generating course:", error);
       toast({
         title: "Generation Failed",
-        description: "An unexpected error occurred while generating the courses.",
+        description: error instanceof Error ? error.message : "Could not reach the course service.",
         variant: "destructive",
       });
     } finally {
+      pendingRequest.current = null
       setIsGenerating(false);
       setGenerationProgress({
         current: 0,
@@ -566,8 +442,7 @@ export default function CourseGeneratorPage() {
               {/* Cancel Button */}
               <button
                 onClick={() => {
-                  setIsGenerating(false)
-                  setGenerationProgress({ current: 0, total: 0, message: "" })
+                  pendingRequest.current?.abort()
                 }}
                 className="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 transition-colors"
               >

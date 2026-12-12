@@ -1,0 +1,9 @@
+.clerk/
+.env*
+.next/
+node_modules/
+*.sql
+*.tsbuildinfo
+tsc_output*.txt
+test-*.js
+debug-*.js

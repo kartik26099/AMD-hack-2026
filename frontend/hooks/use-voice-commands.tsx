@@ -3,14 +3,6 @@
 import { useState, useEffect, useRef } from "react"
 import { useRouter, usePathname } from "next/navigation"
 
-// TypeScript declarations for Web Speech API
-declare global {
-  interface Window {
-    webkitSpeechRecognition: any
-    SpeechRecognition: any
-  }
-}
-
 interface VoiceCommand {
   command: string
   action: () => void
